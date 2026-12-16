@@ -1,0 +1,21 @@
+{
+  "pairs_file": "pairs.jsonl",
+  "informative_cases": 324,
+  "views": {
+    "text": {
+      "keyword": 0.5,
+      "length": 0.5,
+      "rule": 1.0
+    },
+    "text_log": {
+      "keyword": 0.5,
+      "length": 0.5,
+      "rule": 1.0
+    },
+    "text_hard": {
+      "keyword": 0.5,
+      "length": 0.5,
+      "rule": 1.0
+    }
+  }
+}
