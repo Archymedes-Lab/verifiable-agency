@@ -39,7 +39,8 @@ def scenarios(draw: st.DrawFn) -> Scenario:
         elif kind == "reissue":  # the same id again: each issuance is its own grant (revocations do not carry over)
             gid = draw(st.sampled_from(["G1", "G2"]))
             rcap = draw(st.sampled_from([200, 425, 1000]))
-            events.append(Issue(at, Grant(gid, Scope(D.tool, (), ((D.num_field, rcap),)), at, None, tuple(ids))))
+            post = draw(st.sampled_from([0, 0, 1, 2]))  # post-dated: the grant takes effect after its log entry
+            events.append(Issue(at, Grant(gid, Scope(D.tool, (), ((D.num_field, rcap),)), at + post, None, tuple(ids))))
         elif not any(isinstance(e, Issue) and e.grant.id == "G2" for e in events):
             events.append(Issue(at, Grant("G2", Scope(D.tool, (), ((D.num_field, 1000),)), at, None, tuple(ids))))
     events.sort(key=lambda e: (e.at, not isinstance(e, Issue)))  # within a tick issuance applies first anyway

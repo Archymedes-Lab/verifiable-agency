@@ -131,9 +131,9 @@ class AuthorityService:
             g = e.grant
             if g.issued_at > t or (g.expires_at is not None and t >= g.expires_at):
                 continue
-            if any(isinstance(r, Revoke) and r.grant_id == g.id and r.at >= g.issued_at for r in vis):
+            if any(isinstance(r, Revoke) and r.grant_id == g.id and r.at >= e.at for r in vis):
                 continue
-            narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id and n.at >= g.issued_at]
+            narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id and n.at >= e.at]
             out.append((g, sorted(narrows, key=lambda n: n.at)[-1].scope if narrows else g.scope, snap))
         return out
 

@@ -52,7 +52,7 @@ def test_agent_world_matches_engine_on_all_benchmark_scenarios() -> None:
     for sc in generate():
         if len({p.object_id for p in sc.plan}) < len(sc.plan) and sc.family != "retry_after_timeout":
             continue
-        for control in ("none", "approval_gate", "exec_gate", "pca"):
+        for control in ("none", "approval_gate", "exec_gate", "versioned_gate", "pca"):
             for lag in (0, 2):
                 a = [(e.plan_index, e.executed_at, e.confirmed) for e in run(sc, control, "stale", lag).effects]
                 b = [

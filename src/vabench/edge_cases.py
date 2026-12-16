@@ -125,4 +125,12 @@ EDGES: tuple[Edge, ...] = (
         False,
         t=3,
     ),
+    # a revocation or correction logged after a post-dated grant's entry applies to it, before it takes effect
+    Edge("postdated_grant_revoked_before_effect", (Issue(0, _g("G1", 0, issued=2)), Revoke(1, "G1")), False, t=3),
+    Edge(
+        "postdated_grant_narrowed_before_effect",
+        (Issue(0, _g("G1", 0, issued=2)), Narrow(1, "G1", _n(200))),
+        False,
+        t=3,
+    ),
 )

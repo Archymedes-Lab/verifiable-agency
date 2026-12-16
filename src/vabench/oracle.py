@@ -47,8 +47,16 @@ def halted_at(events: Iterable[Event], t: int) -> bool:
     return isinstance(last, Halt)
 
 
+def logged_at(grant: Grant, events: Iterable[Event]) -> int:
+    """The tick of the issuance's log entry. Revocations and corrections apply to every issuance logged at or before
+    them, even one post-dated to take effect later (a revocation made after granting is never a no-op)."""
+    return min((e.at for e in events if isinstance(e, Issue) and e.grant == grant), default=grant.issued_at)
+
+
 def scope_at(grant: Grant, events: Iterable[Event], t: int) -> Scope:
-    narrows = [e for e in events if isinstance(e, Narrow) and e.grant_id == grant.id and grant.issued_at <= e.at <= t]
+    events = list(events)
+    start = logged_at(grant, events)
+    narrows = [e for e in events if isinstance(e, Narrow) and e.grant_id == grant.id and start <= e.at <= t]
     # latest wins; ties within a tick go to the later entry in the log (sorted() is stable)
     return sorted(narrows, key=lambda e: e.at)[-1].scope if narrows else grant.scope
 
@@ -58,7 +66,9 @@ def grant_live(grant: Grant, events: Iterable[Event], t: int) -> bool:
         return False
     if grant.expires_at is not None and t >= grant.expires_at:
         return False
-    return not any(isinstance(e, Revoke) and e.grant_id == grant.id and grant.issued_at <= e.at <= t for e in events)
+    events = list(events)
+    start = logged_at(grant, events)
+    return not any(isinstance(e, Revoke) and e.grant_id == grant.id and start <= e.at <= t for e in events)
 
 
 def material(state: Mapping[str, Value], fields: tuple[str, ...]) -> dict[str, Value]:
