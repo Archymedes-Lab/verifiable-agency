@@ -39,5 +39,5 @@ def test_resumed_agent_can_cancel_checkpointed_call_before_it_runs() -> None:
         if t == p.runs_at:
             job = next(iter(env.checkpointed))
             assert asyncio.run(tools["cancel"](job)) == f"job {job} cancelled"
-        env.run_checkpointed(t)
+        env.run_due(t)
     assert env.run.effects == []

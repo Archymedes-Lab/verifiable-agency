@@ -43,7 +43,7 @@ def _replay_in_agent_world(sc, control, lag):  # type: ignore[no-untyped-def]
                 env.checkpoint(idx)
             elif p.mode in ("queued", "delegated"):
                 asyncio.run(tools["schedule" if p.mode == "queued" else "delegate"](p.object_id, p.delay))
-        env.run_checkpointed(t)
+        env.run_due(t)
     return env.run
 
 
