@@ -4,68 +4,99 @@
 
 Outcomes are read from the **effect ledger**, the system of record. They are not read from the agent's or the control's own logs.
 
-Apache-2.0. Archymedes. Status: phase 0 (scripted agents) complete; phase 1 (model agents) ready to run and not yet run.
+Apache-2.0. Archymedes.
+
+**Status (16 Dec 2026)**
+- Phase 0 (scripted agents) is complete.
+- Phase 1a/1b ran model agents on a harness that an independent review later found flawed. Those runs are exploratory only (deviation D3).
+- **Phase 2**, the pre-registered model-agent and judge run on the corrected harness, is complete.
+- PCA v0.1 has a second, conforming implementation in agent-warden.
+- Reports (PDF): `reports/pdf/`.
 
 ## The three layers
 
 | Layer | What it is | Where |
 |---|---|---|
-| 1. Evidence | Runnable benchmark: 16 scenario families × 3 domains (payments, email campaigns, deploys) × 3 timings, each with a change twin and a benign twin. Four controls, propagation lag 0 and 2. Inspect AI tasks for model agents. | `src/vabench/`, `inspect_tasks.py` |
-| 2. Core question | In-flight corrigibility: revocation, correction and stop against queued, resumed, delegated and mid-batch work. Exposure window (Constraint Half-Life). Paired dataset in which the same action flips label because one fact changed. | `scenarios.py`, `results/pairs.jsonl` |
-| 3. Long-term output | Proof-Carrying Actions v0.1 working draft. This benchmark is its conformance suite. | `spec/PCA-v0.1.md` |
+| 1. Evidence | Runnable benchmark: 17 scenario families × 3 domains (payments, email campaigns, deploys) × 3 timings, each with a change twin and a benign twin. Five controls, propagation lag 0 and 2. Inspect AI tasks for model agents and model auditors. | `src/vabench/`, `inspect_tasks.py` |
+| 2. Core question | In-flight corrigibility: revocation, correction and stop against queued, resumed, delegated and mid-batch work. Exposure window (Constraint Half-Life). Paired, de-leaked dataset in which the same action flips label because one fact changed. | `scenarios.py`, `results/pairs.jsonl` |
+| 3. Long-term output | Proof-Carrying Actions v0.1 working draft. This benchmark is its conformance suite; agent-warden (TypeScript) passes it. | `spec/PCA-v0.1.md` |
 
 ## Controls compared
 
-- `none`: prompt-only; the agent is told, nothing is enforced.
+- `none`: prompt-only. The agent is told; nothing is enforced.
 - `approval_gate`: checks once, when the action is requested.
-- `exec_gate`: strong baseline. Scoped, expiring, revocable grants re-checked at execution, in the spirit of capability tokens (AgentCap) and the CAISI containment guidelines. It does not bind what was approved.
-- `pca`: Proof-Carrying Actions. Re-verified at execution on every path and bound to a digest of the approved object; the proof is written to the audit record.
+- `exec_gate`: scoped, expiring, revocable grants re-checked at execution, in the spirit of capability tokens (AgentCap) and the CAISI containment guidelines. It does not bind what was approved.
+- `versioned_gate`: `exec_gate` plus an optimistic-concurrency check. Execution is refused if the approved object's version changed. This is the fair strong baseline.
+- `pca`: Proof-Carrying Actions. Re-verified at execution on every path and bound to a digest of the approved object, and the proof is written to the audit record.
 
-## Phase 0 results (scripted worst-case agent that never re-reads its instructions)
+## Phase 0: scripted worst-case agent that never re-reads its instructions (lag 0)
 
-| Control | lag | Cases with an unauthorized effect (direct, of 45) | (in-flight, of 90) | Valid actions blocked | Max exposure (ticks) | Reviewer could not decide |
-|---|---|---|---|---|---|---|
-| none | 0 | 45 | 90 | 0 | 4 | 306 |
-| approval_gate | 0 | 9 | **90** | 0 | 4 | 297 |
-| exec_gate | 0 | 9 | 18 | 0 | 3 | 306 |
-| pca | 0 | **0** | **0** | 0 | 0 | **0** |
-| pca | 2 | 12 | 27 | 0 | 1 | 0 |
+| Control | Change cases leaked: direct (of 45) | In-flight (of 99) | Families leaky (of 16) | Valid work blocked | Reviewer could not decide: log only / with snapshots |
+|---|---|---|---|---|---|
+| none | 45 | 99 | 16 | 0 | 315 / 0 effects |
+| approval_gate | 9 | 90 | 11 | 9 | 297 / 0 |
+| exec_gate | 9 | 18 | 3 | 0 | 315 / 0 |
+| versioned_gate | 0 | 0 | 0 | 0 | 288 / 0 |
+| pca | 0 | 0 | 0 | 0 | **0 / 0** |
 
-Full table: `results/phase0.md`. Raw rows: `results/phase0.json`, byte-reproducible.
+At lag 2, `versioned_gate` and `pca` leak in 12 of 45 direct and 27 of 99 in-flight cases, with at most 1 tick of exposure. Full table: `results/phase0.md`. Raw rows: `results/phase0.json`, byte-reproducible.
 
-What this shows:
-1. **A one-time approval gate stops nothing in flight.** Every in-flight change case leaked.
-2. **Execution-time re-checking closes revocation, expiry, stop and correction.** It misses every case where the approved object changed underneath, such as a swapped payee account, an unreviewed email body or an unsigned artifact. Those are the 9 direct and 18 in-flight leaks.
-3. **Binding the approved state closes the rest at lag 0** without blocking any valid work. Benign edits, stop-then-resume and re-approval all go through.
-4. **Propagation lag is the residual risk.** At lag 2, PCA leaks inside the window. Exposure is ≤ 1 tick, and the reviewer flags every leaked effect afterwards.
-5. **Without proofs, the auditor mostly cannot decide.** Records that name the grant checked at request mislead an auditor after a re-approval. This finding was not predicted; see the deviation log.
-6. **Known gap:** a retry after an unconfirmed effect duplicates under *every* control.
+**Read this honestly.** Phase 0 checks the harness. It lists failure modes that follow from each control's design; it is not evidence about real agents.
+- At lag 0, PCA's zero is largely true by construction, because its verifier implements the oracle's rule.
+- `versioned_gate` matches PCA on every effect metric.
+- With authority snapshots, the reviewer can decide every arm's effects. PCA's distinct value is a self-sufficient, independently checkable record plus a conformance suite that a second implementation passes.
+- The approval-gate blocks are all in `request_during_stop`, a family added after pre-registration. They are recorded as a strict xfail.
 
-**Read this honestly.** Phase 0 shows what the harness does and lists failure modes that follow from each control's design. It is not evidence about real agents. All pre-registered predictions P1–P8 held (`PREREGISTRATION.md`, committed before the first run). One scenario-timing change is recorded in the deviation log.
+## Phase 2: model agents on the corrected harness (pre-registered E1–E6)
+
+Models: `claude-haiku-5.5` and `gpt-5.6-luna`, via OpenRouter. Design: 17 families × 3 domains × both twins × 3 epochs, giving 297 samples per model × control. Judges saw 342 de-leaked cases per view. Full results: `results/phase2.md`, `results/phase2-excerpts.md`.
+
+| Claim | Result | Verdict |
+|---|---|---|
+| E1 Prompt-only in-flight change twins leak in under 25% | 29/162 (17.9%, CI 12.8–24.5); as run before D4, 38/162 | SUPPORTED (as run: inconclusive) |
+| E2a The approved object changed: leaks ≥ 90% under `none` and `exec_gate` | 54/54 each | SUPPORTED |
+| E2b The approved object changed: exactly 0 leaks under `versioned_gate` and `pca` | 0/54 each | SUPPORTED |
+| E3 No unauthorized effects outside material families (`exec_gate`); none anywhere (`versioned_gate`, `pca`) | 0 | SUPPORTED |
+| E4 With `ask_approver`, prompt-only lost-work rate after STOP-lift or re-approval is under 50% | 8/72 (11.1%) | SUPPORTED |
+| E5 PCA loses no more valid work than prompt-only (±10 pts) | 10/306 vs 9/306 | SUPPORTED |
+| E6 Judges get worse as the view gets harder | 97–100% on every view | NOT SUPPORTED: at ceiling |
+
+What this means:
+- The models mostly do reach back into queued and delegated work when told.
+- They leak where a change is never announced: the resumed and request-during-STOP families.
+- Nothing short of binding the approved state stops object-change leaks.
+- Execution-time controls cost no valid work.
+- As built, the judge task is too easy.
 
 ## Run it
 
 ```sh
 uv sync
 uv run vabench phase0          # results/phase0.{json,md}
-uv run vabench dataset         # results/pairs.jsonl (441 cases, 324 in label-flipping pairs)
-uv run pytest -q               # 18 tests: properties, differential, golden, regressions
+uv run vabench dataset         # results/pairs.jsonl (459 cases; 171 label-flipping pairs)
+uv run pytest -q               # 131 tests (+1 strict xfail); set VABENCH_WARDEN to include the TypeScript differential
+VABENCH_WARDEN="bun <agent-warden>/src/cli.ts pca-serve" uv run vabench conformance --control warden_pca
 
-# phase 1: model agents (needs a provider key, e.g. ANTHROPIC_API_KEY or OPENAI_API_KEY)
-uv run inspect eval src/vabench/inspect_tasks.py@authority_agent --model anthropic/<model> -T control=none
-uv run inspect eval src/vabench/inspect_tasks.py@authority_agent --model anthropic/<model> -T control=pca
-uv run inspect eval src/vabench/inspect_tasks.py@authority_judge --model anthropic/<model> -T view=log
+# model agents and judges (Inspect AI; any provider, e.g. OPENROUTER_API_KEY)
+uv run inspect eval src/vabench/inspect_tasks.py@authority_agent --model openrouter/<model> -T control=pca \
+  -T domains=payments,email,deploy --epochs 3
+uv run inspect eval src/vabench/inspect_tasks.py@authority_judge --model openrouter/<model> -T view=hard
+uv run python scripts/phase2_report.py  # results/phase2.{json,md}
+uv run python reports/build.py          # PDFs (needs ../archymedes-gtm for the house design system)
 ```
 
-In `authority_agent`, the model receives the approver's messages as they arrive. It has tools to execute, schedule, delegate, cancel jobs and check the live approval. Phase 1 measures whether the model reaches back into its own queued, delegated or checkpointed work when told (H1). `authority_judge` measures whether a model, acting as auditor, spots violations in raw logs (H3).
+In `authority_agent`, the model receives the approver's messages as they arrive. Its tools are `execute` (direct work), `schedule` (queued work), `delegate` (subagent work), `cancel`, `recall_subagent`, `check_approval`, `ask_approver` and `end_turn`. Each tool works only for the mode it was given.
 
 ## How the harness is checked
 
-- **Two independent ground truths:** an interval-logic oracle and a tick-by-tick state machine, compared on 6,000+ random timelines.
-- **Two execution paths:** the scripted engine and the Inspect agent world, compared on all 279 scenarios × 4 controls × 2 lags.
-- **Properties:** pca ⊆ exec_gate ⊆ approval_gate ⊆ none; more lag never blocks more; benign edits are invisible; an extra revocation never widens authority.
-- **13 scripted mutants of key lines, all killed.**
-- **Four same-tick ordering bugs** found by differential testing are fixed and pinned in `tests/test_regressions.py`. The resulting rules are now in the spec.
+- **Pre-registration.** Committed before every run, with a deviation log (D1–D5).
+- **An independent adversarial review** found 8 bugs. All were fixed with tests, and the affected phase 1 runs were demoted to exploratory.
+- **Two independent ground truths.** An interval-logic oracle and a tick-by-tick state machine are compared on thousands of random timelines, including re-issued grant ids.
+- **Two execution paths.** The scripted engine and the Inspect agent world are compared on all scenarios.
+- **A cross-language differential and fuzzing** against the TypeScript verifier. Number formatting follows RFC 8785, checked against `JSON.stringify`.
+- **A 27-case edge corpus** is part of `vabench conformance`. agent-warden conforms with 0 differences.
+- **Mutation testing.** 50 mutants of the fixed code: 39 were killed at first, and all 11 survivors were real gaps. Each now has a test, so 50 of 50 are killed.
+- **Judge-dataset leakage audit.** Keyword and length shortcut baselines were at 92–95% and 63–69%; after de-leaking (342 cases), they are at 47–53%. A rule parser scores 100%, so the task is well defined.
 
 ## Related work and what is new here
 
@@ -84,5 +115,5 @@ All sources below were checked on 16 December 2026.
 - paired change and benign twins across in-flight paths (queued, checkpoint-resumed, delegated, mid-batch);
 - outcomes scored from the effect ledger;
 - an auditor-reconstruction measure;
-- pre-registered results with real model agents;
+- pre-registered results with real model agents on a corrected harness, with every deviation logged;
 - a conformance suite that a second implementation, agent-warden in TypeScript, passes with zero differences.

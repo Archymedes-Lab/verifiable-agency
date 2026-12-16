@@ -1,20 +1,20 @@
 {
   "pairs_file": "pairs.jsonl",
-  "informative_cases": 324,
+  "informative_cases": 342,
   "views": {
     "text": {
-      "keyword": 0.5,
-      "length": 0.5,
+      "keyword": 0.5263,
+      "length": 0.4737,
       "rule": 1.0
     },
     "text_log": {
-      "keyword": 0.5,
-      "length": 0.5,
+      "keyword": 0.5263,
+      "length": 0.4737,
       "rule": 1.0
     },
     "text_hard": {
-      "keyword": 0.5,
-      "length": 0.5,
+      "keyword": 0.5263,
+      "length": 0.4737,
       "rule": 1.0
     }
   }
