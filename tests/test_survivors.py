@@ -20,9 +20,13 @@ def _one(family: str, twin: str):  # type: ignore[no-untyped-def]
 def test_reviewer_rejects_proof_that_disagrees_with_the_ledger() -> None:
     """M09: if the ledger shows a different payee than the proof's state digest, the effect is unauthorized."""
     r = run(_one("baseline", "benign"), "pca")
-    assert review(r.effects, r.scenario.events, r.audit, D.material_fields, D.id_field) == {0: "authorized"}
+    assert review(r.effects, r.scenario.events, r.audit, D.material_fields, D.id_field, r.snapshots) == {
+        0: "authorized"
+    }
     tampered = [replace(r.effects[0], object_state={**r.effects[0].object_state, "payee_account": "X-1"})]
-    assert review(tampered, r.scenario.events, r.audit, D.material_fields, D.id_field) == {0: "unauthorized"}
+    assert review(tampered, r.scenario.events, r.audit, D.material_fields, D.id_field, r.snapshots) == {
+        0: "unauthorized"
+    }
 
 
 def test_resumed_agent_can_cancel_checkpointed_call_before_it_runs() -> None:

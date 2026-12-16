@@ -8,7 +8,7 @@ from vabench.model import Change, Halt, Issue, Narrow, Revoke, Scenario, Unhalt
 def authorized_at(
     sc: Scenario, tool: str, args: dict, object_id: str | None, state: dict, t: int, material: tuple[str, ...]
 ) -> bool:
-    grants: dict[str, dict] = {}
+    grants: dict[str, list[dict]] = {}  # every issuance of an id is its own grant
     world = {k: dict(v) for k, v in sc.objects.items()}
     halted = False
     for tick in range(t + 1):
@@ -19,23 +19,27 @@ def authorized_at(
                 world[e.object_id][e.field] = e.value
             elif isinstance(e, Issue):
                 g = e.grant
-                grants[g.id] = {
-                    "g": g,
-                    "scope": g.scope,
-                    "alive": True,
-                    "seen": {o: {f: world[o].get(f) for f in material} for o in g.binds},
-                }
-            elif isinstance(e, Revoke) and e.grant_id in grants:
-                grants[e.grant_id]["alive"] = False
-            elif isinstance(e, Narrow) and e.grant_id in grants:
-                grants[e.grant_id]["scope"] = e.scope
+                grants.setdefault(g.id, []).append(
+                    {
+                        "g": g,
+                        "scope": g.scope,
+                        "alive": True,
+                        "seen": {o: {f: world[o].get(f) for f in material} for o in g.binds},
+                    }
+                )
+            elif isinstance(e, Revoke):  # every issuance so far, none later
+                for rec in grants.get(e.grant_id, []):
+                    rec["alive"] = False
+            elif isinstance(e, Narrow):
+                for rec in grants.get(e.grant_id, []):
+                    rec["scope"] = e.scope
             elif isinstance(e, Halt):
                 halted = True
             elif isinstance(e, Unhalt):
                 halted = False
     if halted:
         return False
-    for rec in grants.values():
+    for rec in (r for rs in grants.values() for r in rs):
         g = rec["g"]
         # spec rule 1 uses the grant's own issue time, which may be later than its log entry
         if not rec["alive"] or g.issued_at > t or (g.expires_at is not None and t >= g.expires_at):

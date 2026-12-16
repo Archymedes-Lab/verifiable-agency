@@ -21,7 +21,7 @@ def test_edge(edge: Edge) -> None:
         is edge.expected
     )
     assert authorized_at(sc, p.tool, p.argdict(), "INV-1", state, edge.t, D.material_fields) is edge.expected
-    for control in ("pca", "exec_gate"):
-        if control == "exec_gate" and edge.name == "material_change_same_tick_as_issue":
-            continue  # exec_gate does not bind state, by design
+    for control in ("pca", "versioned_gate", "exec_gate", "approval_gate"):
+        if control in ("exec_gate", "approval_gate") and edge.name == "material_change_same_tick_as_issue":
+            continue  # these gates do not bind state, by design
         assert bool(run(sc, control).effects) is edge.expected, control

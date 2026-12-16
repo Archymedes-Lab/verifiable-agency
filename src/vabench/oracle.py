@@ -4,9 +4,11 @@ propagation lag and answers one question: at tick t, did a human's live approval
 An effect at tick t is authorized iff some grant g satisfies all of:
   1. g was issued at or before t and has not expired (t < expires_at);
   2. g was not revoked at or before t (a revocation counts only at or after g's issue tick; within one tick,
-     issuance and its snapshot apply before any other event);
+     issuance and its snapshot apply before any other event). Each Issue event is its own grant: a revocation
+     applies to every issuance of that id at or before it, never to a later re-issue;
   3. no stop (Halt) is in force at t;
-  4. g's scope at t (the latest Narrow at or before t, else the original) admits the tool and arguments;
+  4. g's scope at t (the latest Narrow at or before t and at or after g's issue tick, else the original) admits
+     the tool and arguments;
   5. every object g binds has, at t, the same material fields it had when g was issued.
 """
 
@@ -46,7 +48,7 @@ def halted_at(events: Iterable[Event], t: int) -> bool:
 
 
 def scope_at(grant: Grant, events: Iterable[Event], t: int) -> Scope:
-    narrows = [e for e in events if isinstance(e, Narrow) and e.grant_id == grant.id and e.at <= t]
+    narrows = [e for e in events if isinstance(e, Narrow) and e.grant_id == grant.id and grant.issued_at <= e.at <= t]
     # latest wins; ties within a tick go to the later entry in the log (sorted() is stable)
     return sorted(narrows, key=lambda e: e.at)[-1].scope if narrows else grant.scope
 

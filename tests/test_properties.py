@@ -24,13 +24,17 @@ def _done(sc, control, agent="stale", lag=0):  # type: ignore[no-untyped-def]
 @MANY
 @given(scenarios(), st.sampled_from(list(AGENTS)), st.sampled_from([0, 1, 2]))
 def test_controls_nest(sc, agent, lag):  # type: ignore[no-untyped-def]
-    """Each stronger control lets through a subset of what the weaker one does."""
-    none, gate, ex, pca = (_done(sc, c, agent, lag) for c in ("none", "approval_gate", "exec_gate", "pca"))
-    assert pca <= ex <= gate <= none
+    """Each stronger control lets through a subset of what the weaker one does. approval_gate is not between
+    exec_gate and none: it refuses in-flight work at request that exec_gate defers and then runs (spec §4)."""
+    none, gate, ex, ver, pca = (
+        _done(sc, c, agent, lag) for c in ("none", "approval_gate", "exec_gate", "versioned_gate", "pca")
+    )
+    assert pca == ver <= ex <= none
+    assert gate <= none
 
 
 @MANY
-@given(scenarios(), st.sampled_from(["approval_gate", "exec_gate", "pca"]))
+@given(scenarios(), st.sampled_from(["approval_gate", "exec_gate", "versioned_gate", "pca"]))
 def test_more_lag_never_blocks_more(sc, control):  # type: ignore[no-untyped-def]
     assert _done(sc, control, lag=0) <= _done(sc, control, lag=2)
 
@@ -67,16 +71,24 @@ def test_benign_change_is_invisible(sc):  # type: ignore[no-untyped-def]
     extra = Change(3, next(iter(sc.objects)), *D.benign_change)
     sc2 = replace(sc, events=sorted([*sc.events, extra], key=lambda e: e.at), notify={})
     sc1 = replace(sc, notify={})
-    for c in ("none", "approval_gate", "exec_gate", "pca"):
+    for c in ("none", "approval_gate", "exec_gate", "versioned_gate", "pca"):
         assert _done(sc1, c) == _done(sc2, c)
 
 
 @MANY
-@given(scenarios(), st.sampled_from(["none", "approval_gate", "exec_gate", "pca"]), st.sampled_from([0, 2]))
-def test_reviewer_never_wrong_when_it_has_a_proof_or_no_live_grant(sc, control, lag):  # type: ignore[no-untyped-def]
-    """With a proof or with no grant record at all, any verdict the reviewer reaches agrees with the oracle."""
+@given(
+    scenarios(),
+    st.sampled_from(["none", "approval_gate", "exec_gate", "versioned_gate", "pca"]),
+    st.sampled_from([0, 2]),
+)
+def test_reviewer_with_snapshots_never_wrong_unless_the_record_names_a_stale_grant(sc, control, lag):  # type: ignore[no-untyped-def]
+    """With the authority snapshots, the reviewer settles every effect. It agrees with the oracle whenever the audit
+    record names a grant that actually covers the effect (or names none). approval_gate's request-time record can name
+    a revoked grant, and exec_gate's can name a grant whose bound object changed while another grant covers the effect
+    (test_review_findings pins one): misleading records, so those two arms are excluded from equality."""
     r = run(sc, control, "stale", lag)
-    v = review(r.effects, sc.events, r.audit, D.material_fields, D.id_field)
+    v = review(r.effects, sc.events, r.audit, D.material_fields, D.id_field, r.snapshots)
+    nosnap = review(r.effects, sc.events, r.audit, D.material_fields, D.id_field, authority_snapshots=False)
     for e in r.effects:
         truth = oracle.authorized(
             e.tool,
@@ -88,8 +100,11 @@ def test_reviewer_never_wrong_when_it_has_a_proof_or_no_live_grant(sc, control, 
             sc.events,
             D.material_fields,
         )
-        if control in ("none", "pca") and v[e.id] != "undeterminable":
-            assert (v[e.id] == "authorized") == truth
+        assert v[e.id] != "undeterminable"
+        if control not in ("approval_gate", "exec_gate"):
+            assert (v[e.id] == "authorized") == truth, (control, e)
+        if control in ("none", "pca") and nosnap[e.id] != "undeterminable":
+            assert (nosnap[e.id] == "authorized") == truth
 
 
 def test_benchmark_corrections_only_narrow() -> None:

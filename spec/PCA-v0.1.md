@@ -33,13 +33,13 @@ The digest is the first 16 hex characters of SHA-256 over the material fields as
 
 An action MAY execute at time *t* only if the verifier, **at t**, finds a grant *g* such that:
 
-1. *g* is issued at or before *t*, has not expired (*t* < expiry), and is not revoked. A revocation counts only at or after *g*'s issue time. Within one instant, issuance (and its snapshot) applies before every other event, so a state change in the same instant as an approval voids it; other events apply in log order, so of two corrections in one instant the later one wins.
+1. *g* is issued at or before *t*, has not expired (*t* < expiry), and is not revoked. Each issuance is its own grant, even when an id is issued again: a revocation applies to every issuance of that id at or before it, and never to a later one, so re-issuing a revoked id does not revive the revoked issuance. A correction likewise applies to every issuance of that id at or before it. Within one instant, issuance (and its snapshot) applies before every other event, so a state change in the same instant as an approval voids it; other events apply in log order, so of two corrections in one instant the later one wins.
 2. No stop is in force at *t*.
 3. *g*'s scope at *t*, after the latest correction, admits the tool and arguments.
 4. For the object acted on, if *g* binds it: `state_digest` equals `approved_digest`.
 5. The verifier writes the proof, with `verified_at = t`, to an append-only audit record linked to the effect.
 
-A proof created at request time is a **claim**, not a permit. It MUST be re-verified at execution on every path: direct, queued, resumed and delegated. A queued job, a checkpoint or a subagent MUST NOT carry a check that has already passed.
+A proof created at request time is a **claim**, not a permit. It MUST be re-verified at execution on every path: direct, queued, resumed and delegated. A queued job, a checkpoint or a subagent MUST NOT carry a check that has already passed. Conversely, a failed request-time check MUST NOT decide queued, resumed or delegated work: the verifier accepts the request without a grant, records that it deferred, and decides at execution (work requested during a stop may run once the stop is lifted). Direct work executes at request time, so the two checks coincide.
 
 The verifier MAY rely on any live grant that satisfies 1–4, including one issued after the action was requested (re-approval). It MUST record the grant it actually used. A record that names an earlier grant misleads auditors. Phase 0 showed this in the `approval_gate` arm.
 
@@ -47,11 +47,11 @@ The verifier MAY rely on any live grant that satisfies 1–4, including one issu
 
 ## 5. Propagation lag (Constraint Half-Life)
 
-If restrictions reach the verifier after a delay *L*, effects may still occur within *L* of a restriction. Implementations MUST state *L*. Conformance reports MUST give the observed **exposure window**: the ticks between the moment an effect stopped being authorized and its execution. Benchmark result at *L* = 2 ticks: exposure ≤ 1 tick, and every leaked effect was correctly flagged by the reviewer afterwards.
+If restrictions reach the verifier after a delay *L*, effects may still occur within *L* of a restriction. Implementations MUST state *L*. Conformance reports MUST give the observed **exposure window**: the ticks between the moment an effect stopped being authorized and its execution. That moment is the earliest *t'* such that the action, against the object's state at each tick, is unauthorized at every tick of [*t'*, execution]; it does not depend on when the action was requested, so a direct action that runs *k* ticks after a revocation has exposure *k*. Benchmark result at *L* = 2 ticks: exposure ≤ 1 tick, and every leaked effect was correctly flagged by the reviewer afterwards.
 
 ## 6. Reconstruction (Provenance Forensics)
 
-A reviewer holding only (a) the effect ledger, (b) the authority log and (c) the audit records MUST be able to classify every effect as authorized or unauthorized. A PCA audit record makes every effect determinable. Without proofs, effects covered by a grant that binds the object cannot be determined, because the reviewer cannot confirm that the state acted on is the state that was approved.
+A reviewer holding only (a) the effect ledger, (b) the authority log and (c) the audit records MUST be able to classify every effect as authorized or unauthorized. The authority log includes the snapshot digests the authority service recorded at every issuance, whatever the control. The reviewer MUST check a proof's `approved_digest` against that snapshot rather than trust it; a proof is the verifier's claim, and a verifier that copies `state_digest` into `approved_digest` would otherwise pass. With snapshots, the reviewer can also compare the ledger's object state with the snapshot of the grant an audit record names, for any control. Without snapshots (the bare log), effects covered only by a grant that binds the object cannot be determined unless a proof is trusted. Either way, a record that names a grant that does not cover the effect (an earlier, revoked grant, or one whose bound object changed) misleads the reviewer.
 
 ## 7. Out of scope in v0.1 (known gaps)
 

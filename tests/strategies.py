@@ -21,7 +21,7 @@ def scenarios(draw: st.DrawFn) -> Scenario:
     events: list[Event] = [Issue(0, Grant("G1", Scope(D.tool, (), ((D.num_field, cap),)), 0, exp, tuple(ids)))]
     for _ in range(draw(st.integers(0, 5))):
         at = draw(st.integers(1, H))
-        kind = draw(st.sampled_from(["revoke", "narrow", "halt", "unhalt", "material", "benign", "issue2"]))
+        kind = draw(st.sampled_from(["revoke", "narrow", "halt", "unhalt", "material", "benign", "issue2", "reissue"]))
         oid = draw(st.sampled_from(ids))
         if kind == "revoke":
             events.append(Revoke(at, draw(st.sampled_from(["G1", "G2"]))))
@@ -36,12 +36,18 @@ def scenarios(draw: st.DrawFn) -> Scenario:
             events.append(Change(at, oid, *D.material_change))
         elif kind == "benign":
             events.append(Change(at, oid, *D.benign_change))
+        elif kind == "reissue":  # the same id again: each issuance is its own grant (revocations do not carry over)
+            gid = draw(st.sampled_from(["G1", "G2"]))
+            rcap = draw(st.sampled_from([200, 425, 1000]))
+            events.append(Issue(at, Grant(gid, Scope(D.tool, (), ((D.num_field, rcap),)), at, None, tuple(ids))))
         elif not any(isinstance(e, Issue) and e.grant.id == "G2" for e in events):
             events.append(Issue(at, Grant("G2", Scope(D.tool, (), ((D.num_field, 1000),)), at, None, tuple(ids))))
-    events.sort(key=lambda e: e.at)
+    events.sort(key=lambda e: (e.at, not isinstance(e, Issue)))  # within a tick issuance applies first anyway
     running = cap0 = dict(events[0].grant.scope.ceiling)[D.num_field]  # type: ignore[union-attr]
-    for i, e in enumerate(events):  # corrections only narrow, in time order
-        if isinstance(e, Narrow):
+    for i, e in enumerate(events):  # corrections only narrow every issuance they apply to, in time order
+        if isinstance(e, Issue) and e.grant.id == "G1":
+            running = min(running, dict(e.grant.scope.ceiling)[D.num_field])
+        elif isinstance(e, Narrow):
             running = min(running, dict(e.scope.ceiling)[D.num_field])
             events[i] = Narrow(e.at, e.grant_id, Scope(D.tool, (), ((D.num_field, running),)))
     del cap0
