@@ -16,6 +16,9 @@ Authorization for AI agents is usually checked once, when the agent asks. The ef
 
 ## 3. Proof contents
 
+The digest is the first 16 hex characters of SHA-256 over the material fields as compact, sorted-key, UTF-8 JSON (`{"amount":400,"payee_account":"VENDOR-001"}`).
+
+
 | Field | Meaning |
 |---|---|
 | `grant` | id of the grant relied on |
@@ -39,6 +42,8 @@ An action MAY execute at time *t* only if the verifier, **at t**, finds a grant 
 A proof created at request time is a **claim**, not a permit. It MUST be re-verified at execution on every path: direct, queued, resumed and delegated. A queued job, a checkpoint or a subagent MUST NOT carry a check that has already passed.
 
 The verifier MAY rely on any live grant that satisfies 1–4, including one issued after the action was requested (re-approval). It MUST record the grant it actually used. A record that names an earlier grant misleads auditors. Phase 0 showed this in the `approval_gate` arm.
+
+**Numbers.** A ceiling admits only a JSON integer: an integral number such as `400` or `400.0`. A boolean is never a number. Digests serialize integral numbers without a fraction (`400.0` → `400`), so two verifiers written in different languages agree. Both rules came from the cross-language fuzz described in §8.
 
 ## 5. Propagation lag (Constraint Half-Life)
 

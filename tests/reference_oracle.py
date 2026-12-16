@@ -37,7 +37,8 @@ def authorized_at(
         return False
     for rec in grants.values():
         g = rec["g"]
-        if not rec["alive"] or (g.expires_at is not None and t >= g.expires_at):
+        # spec rule 1 uses the grant's own issue time, which may be later than its log entry
+        if not rec["alive"] or g.issued_at > t or (g.expires_at is not None and t >= g.expires_at):
             continue
         if not rec["scope"].admits(tool, args):
             continue

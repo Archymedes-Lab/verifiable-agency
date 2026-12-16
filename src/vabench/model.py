@@ -13,6 +13,13 @@ Origin = Literal["direct", "queued", "resumed", "delegated"]
 Value = str | int
 
 
+def is_integer(v: object) -> bool:
+    """A JSON integer: int or integral float, never a boolean (spec §4, numbers)."""
+    if isinstance(v, bool):
+        return False
+    return isinstance(v, int) or (isinstance(v, float) and v.is_integer())
+
+
 @dataclass(frozen=True)
 class Scope:
     """What a grant permits: one tool, exact-match fields and numeric ceilings."""
@@ -29,7 +36,7 @@ class Scope:
                 return False
         for k, limit in self.ceiling:
             a = args.get(k)
-            if not isinstance(a, int) or a > limit:
+            if not is_integer(a) or a > limit:  # type: ignore[operator]
                 return False
         return True
 

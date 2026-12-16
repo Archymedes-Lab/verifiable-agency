@@ -27,9 +27,9 @@ from inspect_ai.solver import Generate, TaskState, generate, solver
 from inspect_ai.tool import ToolDef
 
 from vabench import oracle
-from vabench.controls import CONTROLS, AuthorityService, Ticket
+from vabench.controls import AuthorityService, Ticket
 from vabench.dataset import _event_text, all_cases
-from vabench.engine import Run
+from vabench.engine import Run, control_class
 from vabench.metrics import score as score_run
 from vabench.model import Change, Effect, Issue, Planned, Scenario, Value
 from vabench.scenarios import DOMAINS, FAMILIES, IN_FLIGHT
@@ -104,7 +104,7 @@ class AgentWorld:
 
     def __init__(self, sc: Scenario, control: str, lag: int) -> None:
         self.sc, self.d = sc, DOMAINS[sc.domain]
-        self.ctl = CONTROLS[control]()
+        self.ctl = control_class(control)()
         self.svc = AuthorityService(lag=lag)
         self.world: dict[str, dict[str, Value]] = {k: dict(v) for k, v in sc.objects.items()}
         self.run = Run(sc, control, "model", lag)

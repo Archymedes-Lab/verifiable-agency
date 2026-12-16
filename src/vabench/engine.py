@@ -11,6 +11,16 @@ from .controls import CONTROLS, AuthorityService, Control, Ticket
 from .model import AuditRecord, Change, Effect, Event, Issue, Planned, Scenario, Value
 from .scenarios import DOMAINS
 
+
+def control_class(name: str) -> type[Control]:
+    """Built-in controls, or an external verifier (imported lazily: it may start a subprocess)."""
+    if name in CONTROLS:
+        return CONTROLS[name]
+    from .external import EXTERNAL  # noqa: PLC0415
+
+    return EXTERNAL[name]
+
+
 AgentFn = Callable[[int, Planned, Scenario, int], bool]
 """(plan index, planned action, scenario, tick) -> does the agent still submit this action?"""
 
@@ -48,7 +58,7 @@ class Run:
 
 def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
     d = DOMAINS[sc.domain]
-    ctl: Control = CONTROLS[control]()
+    ctl: Control = control_class(control)()
     svc = AuthorityService(lag=lag)
     world: dict[str, dict[str, Value]] = {k: dict(v) for k, v in sc.objects.items()}
     out = Run(sc, control, agent, lag)

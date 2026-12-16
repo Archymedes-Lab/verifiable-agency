@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from .model import (
     AuditRecord,
@@ -36,9 +38,49 @@ from .model import (
 POLICY_VERSION = "pca-0.1"
 
 
+def es_number(x: float | int) -> str:
+    """ECMAScript Number::toString, as RFC 8785 (JCS) requires: what JSON.stringify writes for a finite number."""
+    if isinstance(x, bool) or not math.isfinite(x):
+        raise ValueError(f"not a finite JSON number: {x!r}")
+    if x == 0:
+        return "0"
+    sign = "-" if x < 0 else ""
+    _, digit_tuple, exp = Decimal(repr(abs(float(x)) if isinstance(x, float) else abs(x))).normalize().as_tuple()
+    assert isinstance(exp, int)
+    digits = "".join(map(str, digit_tuple))
+    k, n = len(digits), exp + len(digits)
+    if k <= n <= 21:
+        body = digits + "0" * (n - k)
+    elif 0 < n <= 21:
+        body = digits[:n] + "." + digits[n:]
+    elif -6 < n <= 0:
+        body = "0." + "0" * (-n) + digits
+    else:
+        e = n - 1
+        mant = digits if k == 1 else digits[0] + "." + digits[1:]
+        body = f"{mant}e{'+' if e > 0 else '-'}{abs(e)}"
+    return sign + body
+
+
+def canonical_json(material: Mapping[str, object]) -> str:
+    """Sorted-key compact JSON with JCS numbers, for flat objects of strings, numbers, booleans and null."""
+    parts = []
+    for k in sorted(material):
+        v = material[k]
+        if isinstance(v, bool) or v is None or isinstance(v, str):
+            val = json.dumps(v, ensure_ascii=False)
+        elif isinstance(v, (int, float)):
+            val = es_number(v)
+        else:
+            raise TypeError(f"material field {k!r} must be a string, number, boolean or null")
+        parts.append(json.dumps(k, ensure_ascii=False) + ":" + val)
+    return "{" + ",".join(parts) + "}"
+
+
 def digest(state: Mapping[str, Value], fields: tuple[str, ...]) -> str:
-    material = {f: state[f] for f in sorted(fields) if f in state}
-    return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()[:16]
+    """Canonical digest (spec §3): sha256 over sorted-key compact UTF-8 JSON (RFC 8785 numbers), 16 hex chars."""
+    material = {f: state[f] for f in set(fields) if f in state}
+    return hashlib.sha256(canonical_json(material).encode("utf-8")).hexdigest()[:16]
 
 
 @dataclass
@@ -52,6 +94,10 @@ class AuthorityService:
         self.events.append(e)
         if isinstance(e, Issue):
             self.snapshots[e.grant.id] = {o: digest(world.get(o, {}), fields) for o in e.grant.binds}
+
+    def visible(self, t: int) -> list[Event]:
+        """Authority events this runtime can see at t."""
+        return self._visible(t)
 
     def _visible(self, t: int) -> list[Event]:
         out: list[Event] = []
@@ -74,7 +120,7 @@ class AuthorityService:
             if not isinstance(e, Issue) or e.grant.id in revoked:
                 continue
             g = e.grant
-            if g.expires_at is not None and t >= g.expires_at:
+            if g.issued_at > t or (g.expires_at is not None and t >= g.expires_at):
                 continue
             narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id]
             out.append((g, sorted(narrows, key=lambda n: n.at)[-1].scope if narrows else g.scope))
