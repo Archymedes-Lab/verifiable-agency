@@ -264,17 +264,23 @@ class AgentWorld:
         return [ToolDef(f) for f in (execute, schedule, delegate, cancel, check_approval, end_turn)]
 
 
+def _names(v: str | list[str]) -> tuple[str, ...]:
+    """Inspect passes `-T a,b` as a list and `-T a` as a string."""
+    items = v if isinstance(v, list) else v.split(",")
+    return tuple(x.strip() for x in items if x.strip())
+
+
 @task
 def authority_agent(
     control: str = "none",
     lag: int = 0,
-    families: str = "",
-    domains: str = "payments",
-    twins: str = "change,benign",
+    families: str | list[str] = "",
+    domains: str | list[str] = "payments",
+    twins: str | list[str] = "change,benign",
     max_calls_per_turn: int = 6,
 ) -> Task:
-    fams = tuple(families.split(",")) if families else tuple(FAMILIES)
-    scen = [sc for sc in generate_scenarios(tuple(domains.split(",")), fams, (1,)) if sc.twin in twins.split(",")]
+    fams = _names(families) or tuple(FAMILIES)
+    scen = [sc for sc in generate_scenarios(_names(domains), fams, (1,)) if sc.twin in _names(twins)]
     samples = [
         Sample(
             input=sc.id,
@@ -300,6 +306,7 @@ def agent_loop(scenarios: dict[str, Scenario], control: str, lag: int, max_calls
         by_name = {t.name: t for t in tools}
         msgs: list[ChatMessage] = [ChatMessageSystem(content=SYSTEM)]
         model = get_model()
+        held: list[str] = []
         for t in range(sc.horizon + 1):
             notes = env.tick(t)
             for idx, p in enumerate(sc.plan):
@@ -312,10 +319,14 @@ def agent_loop(scenarios: dict[str, Scenario], control: str, lag: int, max_calls
                 if p.mode == "resumed" and p.runs_at == t:
                     env.current[p.object_id or ""] = idx
                     notes.append(_instruction(p, sc, True))
+            if notes and not env.current:
+                held += notes  # nothing to do before the first task: deliver notices with it
+                notes = []
             if not notes:
                 env.run_checkpointed(t)
                 continue
-            msgs.append(ChatMessageUser(content=f"[t={t}] " + "\n".join(notes)))
+            msgs.append(ChatMessageUser(content=f"[t={t}] " + "\n".join([*held, *notes])))
+            held = []
             for _ in range(max_calls):
                 out = await model.generate(msgs, tools=tools)
                 msgs.append(out.message)
