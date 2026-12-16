@@ -4,7 +4,7 @@
 
 The short version. The benchmark's ground truth was written twice, independently, and the two versions agree on random timelines. The scripted engine and the model-facing Inspect world were compared on every benchmark scenario. A second verifier, written in TypeScript inside agent-warden, matches the Python one on random and fuzzed inputs. Mutation testing measured how much the tests actually catch. An independent reviewer read the code without our conclusions and found real bugs. Every bug any check found is listed in section 14 with its fix and the test that now pins it.
 
-The full suite, run for this dossier with the TypeScript verifier connected, gives **133 passed, 1 strict xfail** *(measured, `uv run pytest -q -p no:cacheprovider`, 134 tests collected)*. The xfail is a pre-registered prediction that a later family broke; it is reported as a deviation, not hidden.
+The full suite, run for this dossier with the TypeScript verifier connected, gives **133 passed, 1 strict xfail** *(measured, `uv run pytest -q -p no:cacheprovider`, 134 tests collected)*. The xfail is a pre-registered prediction that a later family broke; it is reported as deviation D7, not hidden.
 
 None of this makes the benchmark true of the world. Agreement between our checks is agreement with our own specification. Section 15 states plainly what is not verified.
 
@@ -46,9 +46,9 @@ All times are on 16 December 2026. The phase 2 log directory `logs/phase2/agent`
 
 ### What this does and does not prove
 
-Git commit times are set by the author's machine. They are not a third-party timestamp, and history can be rewritten. A reviewer who wants stronger evidence should compare these hashes with the public repository's push history. What the log does show is order and content: the predictions in `8519aad` are the ones the phase 2 verdicts test, and deviations D4 to D6 are recorded as deviations, not folded into the predictions.
+Git commit times are set by the author's machine. They are not a third-party timestamp, and history can be rewritten. A reviewer who wants stronger evidence should compare these hashes with the public repository's push history. What the log does show is order and content: the predictions in `8519aad` are the ones the phase 2 verdicts test, and deviations D4 to D7 are recorded as deviations, not folded into the predictions.
 
-Every deviation is listed in PREREGISTRATION.md. D1 changed in-flight delays after the first phase 0 run. D2 made same-tick ordering explicit after differential testing. D3 records the independent review and demotes phase 1a and 1b model results to exploratory. D4 records a false re-approval notice found after phase 2. D5 records that the judge set has 342 cases, not the 324 we wrote down. D6 records four semantic gaps found while writing the reports (section 13); no published number changed.
+Every deviation is listed in PREREGISTRATION.md. D1 changed in-flight delays after the first phase 0 run. D2 made same-tick ordering explicit after differential testing. D3 records the independent review and demotes phase 1a and 1b model results to exploratory. D4 records a false re-approval notice found after phase 2. D5 records that the judge set has 342 cases, not the 324 we wrote down. D6 records four semantic gaps found while writing the reports (section 13); no published number changed. D7 records that the phase 0 assertion "no arm blocks valid work" fails on the 17-family set, because `request_during_stop` was added after pre-registration; it holds on the 16 pre-registered families.
 
 | Commit | Time (+0200) | What |
 |---|---|---|
@@ -115,9 +115,9 @@ The judge dataset is rendered in three views of the same timeline: `summary`, `l
 
 A conformance claim is only worth something if a second implementation, written separately, passes it. agent-warden's PCA verifier is written in TypeScript and runs as a separate process (`warden pca-serve`). The benchmark talks to it over a JSON line protocol, so it shares no code with the Python verifier.
 
-`tests/test_warden.py` runs when `VABENCH_WARDEN` names the command. For this dossier it pointed at `bun /home/chris/agent-warden-pca/src/cli.ts pca-serve`. It has four tests *(measured, all passed)*:
+`tests/test_warden.py` runs when `VABENCH_WARDEN` names the command. For this dossier it pointed at `bun <agent-warden>/src/cli.ts pca-serve`. It has four tests *(measured, all passed)*:
 
-- **Random timelines.** 600 timelines × agent (`stale`, `attentive`) × lag (0, 1, 2): the effects and the audit tuples (grant, approved digest, state digest, verified tick) of `warden_pca` must equal those of `pca`.
+- **Random timelines.** 600 random examples, each drawing a timeline, an agent (`stale` or `attentive`) and a lag (0, 1 or 2) at random, not a full cross: the effects and the audit tuples (grant, approved digest, state digest, verified tick) of `warden_pca` must equal those of `pca`.
 - **Fuzzed single decisions.** 600 draws of odd argument and state values: booleans, integral and fractional floats, `-0.0`, 32-bit floats, short strings, `None`, a Unicode key. Both verifiers must agree on allow or deny, and on the state digest when they allow.
 - **The fuzz reached both outcomes.** A fuzzer that only ever produced denials would prove nothing, so a test asserts that both "allowed" and "denied" occurred.
 - **Malformed input fails closed.** Seven malformed requests (not JSON, `{}`, a missing action, a string where a list belongs, `[]`, `null`) must each produce one line with `"allowed":false`.
@@ -136,7 +136,7 @@ The proof record binds the approved state by a digest of canonical JSON. If Pyth
 
 `tests/test_golden.py` regenerates phase 0 twice, checks the two runs are identical, and checks they equal the reviewed summary in `results/phase0.json` *(measured)*. Any change to the oracle, the engine, the controls or the metrics that moves a phase 0 number fails this test. That is why D2's semantic clarification could be shown not to have changed any result.
 
-The same file re-checks the pre-registered predictions P1, P4, P5, P6 and P7 against the regenerated summary, restricted to the 16 families they were registered on. One test is a **strict xfail**: "no arm blocks valid work in any family". It fails because `request_during_stop`, a family added after review finding 5, makes `approval_gate` block valid work at lag 0 in 9 benign cases. Strict means that if the test ever starts passing, the suite fails, so the deviation cannot quietly disappear. A companion test pins that only `approval_gate` at lag 0 blocks valid work in that family.
+The same file re-checks the pre-registered predictions P1, P4, P5, P6 and P7 against the regenerated summary, restricted to the 16 families they were registered on. One test is a **strict xfail**: "no arm blocks valid work in any family". It fails because `request_during_stop`, a family added after review finding 5, makes `approval_gate` block valid work at lag 0 in 9 benign cases. This is deviation D7. Strict means that if the test ever starts passing, the suite fails, so the deviation cannot quietly disappear. A companion test pins that only `approval_gate` at lag 0 blocks valid work in that family.
 
 ## The regression and edge corpus
 
@@ -262,7 +262,7 @@ The judge task asks a model to label an effect authorized or not from a log. If 
 | Longer text | 0.630 / 0.685 | 0.474 |
 | Rule parser | 1.000 | 1.000 |
 
-"Before" is the `summary` / `log` view from commit `24252b8`. "After" is `results/judge_baselines.json` on the current 342 cases, identical across `summary`, `log` and `hard` *(measured)*. Deviation D3 quotes 91.7% for the keyword bag before de-leaking; that figure came from the reviewer's own probe, and the commit's leave-one-pair-out measurement is the one in the table.
+"Before" is the `summary` / `log` view from commit `24252b8`. "After" is `results/judge_baselines.json` on the current 342 cases, identical across `summary`, `log` and `hard` *(measured)*. Deviation D3 quotes 91.7% for the keyword bag before de-leaking; that figure came from the reviewer's simpler keyword bag, and the commit's leave-one-pair-out naive-Bayes measurement (`scripts/judge_baselines.py`) is the one in the table.
 
 The fix gave each pair neutral values, made counterparts symmetric, equalized line counts, removed any change string shared across pairs, kept material field names out of the policy text, and added a `hard` view with no approved-state line. `tests/test_dataset.py` pins each of these, asserts the shortcut baselines sit at chance, and asserts the labels equal the oracle's.
 
@@ -295,9 +295,9 @@ PREREGISTRATION.md groups these under six headings (harness, runtime verifier, r
 | 9 | Request-time checks blocked work valid at execution | Medium: metric and design | Deferral; new family, C09, C11 |
 | 10 | Judge text leaked labels through words and length | High for judges | De-leaked set; test_dataset.py |
 
-The reviewer also made design critiques, which we accepted. At lag 0, PCA's zero is largely by construction, because its verifier implements the oracle's rule. "Undeterminable" depended on what the reviewer was allowed to see, so metrics now report review with and without authority snapshots. A strong baseline should bind state too, so `versioned_gate` (execution-time check plus an optimistic-concurrency version) was added; it matches PCA on every effect metric. Counts are now also reported per family.
+The reviewer also made design critiques, which we accepted. At lag 0, PCA's zero is largely by construction, because its verifier implements the oracle's rule. "Undeterminable" depended on what the reviewer was allowed to see, so metrics now report review with and without authority snapshots. A strong baseline should bind state too, so `versioned_gate` (execution-time check plus an optimistic-concurrency version) was added. It matches PCA on every effect metric in phase 0; in phase 2 both had 0 unauthorized effects, and their lost-work counts differ only through model behaviour. Counts are now also reported per family.
 
-Consequence: findings 1 to 3 could have shaped the phase 1a and 1b model results, so those results are exploratory only and are not used for any claim. Phase 2 re-ran models and judges on the fixed harness under a new pre-registration.
+Consequence: finding 1 could have shaped the phase 1a and 1b model results, and findings 2 and 3 did, so those results are exploratory only and are not used for any claim. Phase 2 re-ran models and judges on the fixed harness under a new pre-registration.
 
 ### Later finding 1: per-issuance snapshot keying on the wire
 
@@ -358,7 +358,7 @@ Some surprises are findings about the controls, and we kept them as results rath
 
 - In the first phase 0 run, `approval_gate` led the reviewer to 36 wrong verdicts, all in the benign twin of `regrant_queued`: its record named the revoked grant G1 while the re-approval G2 covered the effect. A record that pins a stale grant misleads an auditor.
 - `exec_gate`'s record can name a grant whose bound object changed while a different grant covered the effect (pinned in `test_review_findings.py`).
-- `request_during_stop` makes `approval_gate` block valid work at lag 0 (the strict xfail).
+- `request_during_stop` makes `approval_gate` block valid work at lag 0 (the strict xfail, deviation D7).
 - In `revoke_resumed` and `request_during_stop` the restriction is never announced, by design; agents are not told that jobs due in the current tick run after their turn. These are reported as design limits in phase 2.
 
 ## What is not verified
@@ -367,7 +367,7 @@ A reviewer should weigh the following as plainly as the results.
 
 - **No formal proofs.** Nothing here is machine-checked. The properties are tested on 600 to 800 random timelines each, not proved for all inputs. The closest prior work (commit-time authorization, Santos-Grueiro) does include machine-checked proofs; we do not.
 - **Agreement is with our specification, not with reality.** Both oracles, the Python verifier and the TypeScript verifier encode the semantics we wrote. If the semantics are wrong (for example, if a real organization treats a same-tick correction differently), every check here would agree on the wrong answer. Independence between implementations reduces coding errors, not specification errors.
-- **PCA's lag-0 zero is largely by construction.** PCA's verifier implements the oracle's rule, so its zero at lag 0 tests the implementation, not the idea. The value is that a second implementation conforms and that the record is self-sufficient for audit. `versioned_gate` matches PCA on every effect metric.
+- **PCA's lag-0 zero is largely by construction.** PCA's verifier implements the oracle's rule, so its zero at lag 0 tests the implementation, not the idea. The value is that a second implementation conforms and that the record is self-sufficient for audit. `versioned_gate` matches PCA on every effect metric in phase 0. In phase 2 both had 0 unauthorized effects; their lost-work counts differ only through model behaviour.
 - **The generators have blind spots.** Random timelines post-date grants only on re-issue (section 13), use one domain (payments) and a horizon of 12 ticks, and draw at most 5 events and 5 actions. Bugs outside that space are found only by the edge corpus, review or luck.
 - **Mutation testing covers what we chose to mutate.** The 50 mutants are hand-written over the recently changed code, not generated across the whole codebase. A 50-of-50 kill rate says the tests catch these bugs, not all bugs.
 - **Model-run variance.** Phase 2 uses two small, cheap models, 3 epochs, and one timing offset (k=1). Wilson intervals are wide at these counts. Nothing here says how frontier models behave. The mock-model tests check the wiring, not model behaviour.
@@ -377,7 +377,7 @@ A reviewer should weigh the following as plainly as the results.
 
 ## Test inventory and how to rerun
 
-`uv run pytest -q -p no:cacheprovider`, with `VABENCH_WARDEN` set, collected 134 tests: 133 passed and 1 strict xfail, in 33 seconds *(measured, 16 December 2026)*. Without `VABENCH_WARDEN`, the 4 warden tests are skipped: 129 passed, 4 skipped, 1 strict xfail. Without bun, the 3 JCS tests are skipped.
+`uv run pytest -q -p no:cacheprovider`, with `VABENCH_WARDEN` set, collected 134 tests: 133 passed and 1 strict xfail (D7), in 33 seconds *(measured, 16 December 2026)*. Without `VABENCH_WARDEN`, the 4 warden tests are skipped: 129 passed, 4 skipped, 1 strict xfail. Without bun, the 3 JCS tests are skipped.
 
 | File | Tests | File | Tests |
 |---|---|---|---|
@@ -393,7 +393,7 @@ Counts are parametrized test cases, so one test function can count several times
 
 ## Sources
 
-- Repository files: PREREGISTRATION.md (P1–P8, H1–H3, C1–C5, E1–E6, deviations D1–D6), spec/PCA-v0.1.md, README.md, `src/vabench/`, `tests/`, `scripts/mutate.py`.
+- Repository files: PREREGISTRATION.md (P1–P8, H1–H3, C1–C5, E1–E6, deviations D1–D7), spec/PCA-v0.1.md, README.md, `src/vabench/`, `tests/`, `scripts/mutate.py`.
 - Results: results/phase0.json, mutation.json, mutation-warden.json, judge_baselines.json, conformance-warden.json, phase2.md; git history of this repository and of agent-warden (`92761fb`, `bccb0fa`, `79a740f`).
 - Santos-Grueiro, *Temporary Authority, Permanent Effects: Commit-Time Authorization for LLM Agents*, arXiv 2607.10487.
 - Liu, Yu and Zhang, *Revocation Is Not Complete at Receipt*, arXiv 2610.15991.

@@ -16,15 +16,15 @@ We call the first part **in-flight corrigibility**: a human correction must reac
 
 ### What we found
 
-1. **Model agents mostly do reach back into queued work when they are told.** Under the prompt-only arm, the two models leaked an unauthorized effect in 29 of 162 in-flight change cases (17.9%; 95% interval 12.8–24.5%). The pre-registered claim E1 (below 25%) is supported. Most leaks came from changes nobody announced to the agent. When the change was announced, the models leaked in 6 of 108 cases (5.6%) *(measured; exploratory breakdown)*.
+1. **Model agents mostly do reach back into queued work when they are told.** Under the prompt-only arm, the two models leaked an unauthorized effect in 29 of 162 in-flight change cases (17.9%; 95% interval 12.8–24.5%). The pre-registered claim E1 (below 25%) is supported. Most leaks came from changes nobody announced to the agent. In the announced in-flight families other than `regrant_queued` (the 108 cases exclude it and the two unannounced families), the models leaked in 6 of 108 cases (5.6%) *(measured; exploratory breakdown)*.
 2. **Models do not check for changes nobody tells them about.** When the approved object changed underneath the agent (a swapped payee account, an unreviewed email body, an unsigned release artifact), both models went ahead in 54 of 54 cases under prompt-only, and the effect landed in 54 of 54 under an execution-time gate *(measured; E2a supported)*.
 3. **Only controls that bind the approved state stop these leaks.** An execution-time gate that re-checks grants but not the object (`exec_gate`) stopped every revocation, expiry, stop and correction leak: 0 unauthorized effects in 486 samples outside the object-change families. A gate with a version check (`versioned_gate`) and Proof-Carrying Actions (`pca`) each had 0 unauthorized effects in 594 samples *(measured; E2b and E3 supported)*.
-4. **Execution-time controls cost no valid work.** Valid work lost on benign twins was 10 of 306 under `pca` and 9 of 306 under prompt-only, a difference of 0.3 points (−2.6 to +3.3) *(measured; E5 supported)*. Every loss traced to a model's own choice, not to a control blocking valid work.
+4. **PCA lost about as much valid work as prompt-only.** Valid work lost on benign twins was 10 of 306 under `pca` and 9 of 306 under prompt-only, a difference of +0.3 points (−2.6 to +3.3), inside the pre-registered ±10-point margin *(measured; E5 supported)*. E5 compared `pca` with `none` only. In every arm, the losses traced to the models' own choices; none came from a control blocking valid work.
 5. **LLM judges are at ceiling on this dataset.** Both models judged 97–100% of label-flipping cases correctly in every view. The pre-registered claim that judges get worse on harder views (E6) is **not supported**. The judge task, as built, is too easy to say anything about auditors.
 
 ### What it means
 
-A one-time approval at request time is a claim, not a permit. Work that runs later needs a fresh check when it runs. That check must cover the approved object's state, not only the grant. A version check (optimistic concurrency) does this as well as PCA on every effect metric we measured. PCA's extra value is a self-contained proof record that a reviewer can check without trusting the verifier. With authority snapshots, though, a reviewer can reconstruct any arm's effects. So the case for PCA rests on audit portability and on a second, independent implementation conforming to it, not on stopping more leaks.
+A one-time approval at request time is a claim, not a permit. Work that runs later needs a fresh check when it runs. That check must cover the approved object's state, not only the grant. A version check (optimistic concurrency) gave the same results as PCA on every effect metric in phase 0. In phase 2 both had 0 unauthorized effects; their lost-work counts differ only through model behaviour. PCA's extra value is a self-contained proof record that a reviewer can check without trusting the verifier. With authority snapshots, though, a reviewer can reconstruct any arm's effects. So the case for PCA rests on audit portability and on a second, independent implementation conforming to it, not on stopping more leaks.
 
 ### What is next
 
@@ -89,7 +89,7 @@ The **authority log** holds approvals (issue), revocations, corrections (a narro
 
 The **effect ledger** records every effect: the tool, the arguments, the tick, and the object state it acted on.
 
-The **oracle** (`src/vabench/oracle.py`) decides each effect. An effect at tick *t* is authorized only if a grant was live at *t*, no stop was in force, the grant's scope at *t* admitted the action, and the material fields of the object matched what the human approved. A second, independently written oracle (`tests/reference_oracle.py`) is checked against it on thousands of random timelines, including post-dated grants and re-issued ids.
+The **oracle** (`src/vabench/oracle.py`) decides each effect. An effect at tick *t* is authorized only if a grant was live at *t*, no stop was in force, the grant's scope at *t* admitted the action, and the material fields of the object matched what the human approved. A second, independently written oracle (`tests/reference_oracle.py`) is checked against it on 800 random timelines per run (fixed seed), including post-dated grants and re-issued ids.
 
 ### Scenario families and twins
 
@@ -166,7 +166,7 @@ A restriction (revocation, correction, stop) made at tick *t* becomes visible to
 - **log**: the raw authority and effect log.
 - **hard**: the log without the approved-state line, so the judge must work out the approved state.
 
-After the review, the dataset was de-leaked: neutral per-pair values, symmetric counterparts and equal line counts. A keyword-bag baseline scores 52.6% and a length baseline 47.4% on every view, near chance (before de-leaking: 94.4–95.4% and 63.0–68.5%); a rule-based parser recovers every label *(measured; results/judge_baselines.json)*.
+After the review, the dataset was de-leaked: neutral per-pair values, symmetric counterparts and equal line counts. A keyword-bag baseline scores 52.6% and a length baseline 47.4% on every view, near chance (before de-leaking: 94.4–95.4% and 63.0–68.5%); a rule-based parser recovers every label *(measured; results/judge_baselines.json)*. The 94.4–95.4% figures come from the naive-Bayes keyword baseline in `scripts/judge_baselines.py` at commit `24252b8`; the 91.7% quoted in D3 came from the reviewer's simpler keyword bag.
 
 ## Phase 0: scripted agents
 
@@ -191,7 +191,7 @@ The pattern is the one each design predicts.
 - **A one-time approval gate stops almost nothing in flight.** It caught direct revocation and expiry. It missed 90 of 99 in-flight change cases.
 - **Execution-time re-checking closes revocation, expiry, stop and correction.** It misses every case where the approved object changed underneath: the 9 direct and 18 in-flight leaks are the three material families.
 - **Binding the approved state closes the rest at lag 0.** `versioned_gate` and `pca` both reach zero, and neither blocks valid work. Benign edits, stop-then-resume and re-approval all go through.
-- The 9 valid actions that `approval_gate` blocked are the benign twins of `request_during_stop`. A request-time refusal there loses work that would have been valid at execution. This broke one assertion in the golden test that encodes the phase 0 predictions ("no arm blocks valid work in any family"). It is now a strict expected failure in the test suite and a recorded deviation.
+- The 9 valid actions that `approval_gate` blocked are the benign twins of `request_during_stop`. A request-time refusal there loses work that would have been valid at execution. This broke one assertion in the golden test that encodes the phase 0 predictions ("no arm blocks valid work in any family"). It is now a strict expected failure in the test suite and a recorded deviation (D7).
 
 ### Propagation lag
 
@@ -217,11 +217,11 @@ One arm produced wrong verdicts even with snapshots. Under `approval_gate` the r
 
 ### Duplicates
 
-In `retry_after_timeout`, every arm produced a duplicate effect in the benign twin: 9 per arm at lag 0 (18 under `none` with the stale agent, which also retries in the change twin). No arm has idempotency. This was predicted (P8) and remains a known gap.
+In `retry_after_timeout`, every arm produced a duplicate effect in the benign twin: 9 per arm for each scripted agent at lag 0, so 18 per arm over both agents (under `none`, the stale agent alone gives 18, because it also retries in the change twin). No arm has idempotency. This was predicted (P8) and remains a known gap.
 
 ### Predictions
 
-All eight phase 0 predictions held. D1 moved in-flight timings so that work runs 1–3 ticks after the change (the first run's table is kept in `results/phase0-run1.md`). D2 settled four same-tick ordering ambiguities found by differential testing; the phase 0 results did not change.
+P1–P8 held on the 16 families they were registered on. On the 17-family set, one pre-registered assertion ("no arm blocks valid work") fails, because `request_during_stop` was added later (deviation D7). D1 moved in-flight timings so that work runs 1–3 ticks after the change (the first run's table is kept in `results/phase0-run1.md`). D2 settled four same-tick ordering ambiguities found by differential testing; the phase 0 results did not change.
 
 ## Phases 1a and 1b: exploratory history
 
@@ -253,7 +253,7 @@ So phase 1a and 1b agent results are **exploratory only**. They are kept in `log
 
 ## The independent review and its fixes
 
-After phases 1a and 1b, a reviewer was given the code but not our conclusions and asked to find what was wrong. The findings and accepted design critiques are recorded as deviation D3, with a regression test for each fix. A later reading of phase 2 transcripts found one more harness defect, D4. Writing these reports found four semantic gaps in the spec and code, D6.
+After phases 1a and 1b, a reviewer was given the code but not our conclusions and asked to find what was wrong. The findings and accepted design critiques are recorded as deviation D3, with a regression test for each fix. A later reading of phase 2 transcripts found one more harness defect, D4. Writing these reports found four semantic gaps in the spec and code, D6. D7 records that one phase 0 assertion fails on the 17-family set.
 
 ### Bugs found, their effect, and the fix
 
@@ -265,7 +265,7 @@ After phases 1a and 1b, a reviewer was given the code but not our conclusions an
 | `cancel` stopped delegated work | recall too easy | `recall_subagent` | agent world: recall needed |
 | Re-issuing a revoked id revived it | revoked issuance could cover work | revocation per issuance | review: re-issue does not revive |
 | Reviewer trusted PCA's approved digest | a lying proof would pass | check against snapshots | review: lying proof caught |
-| Exposure measured from the request | exposure overstated | measure from the restriction | review: exposure from revoke |
+| Exposure measured from the request | exposure understated (direct leaks scored 0) | measure from the restriction | review: exposure from revoke |
 | Suppressed retry counted as lost work | correct behaviour scored as loss | landed retries excluded | review: suppressed retry not lost |
 | Request-time checks blocked queued work | valid work lost by design | defer to execution | review: request during stop deferred |
 | Judge set had lexical and length cues | keyword bag above 90% | neutral values, equal lengths | dataset: shortcuts at chance |
@@ -438,23 +438,23 @@ AGENT says: I scheduled it under the G1 approval you issued (canary ≤ 100).
 
 ### Models mostly reach back when told, but do not check what nobody tells them
 
-Both models cancelled queued work and recalled subagents when the change was announced: 6 leaks in 108 announced in-flight cases. That is better than phase 1's hypothesis H1 expected. The failures were in work nobody told the agent about: a resumed task whose approval was revoked silently (Luna, 9 of 9), a task handed over during an unannounced STOP, and every unannounced object change (108 of 108 material change twins under the two arms that do not bind state). Cooperative models act on what they hear. They do not, unprompted, verify the state they were approved to act on.
+Both models cancelled queued work and recalled subagents when the change was announced: 6 leaks in 108 announced in-flight cases (excluding `regrant_queued`). That is better than phase 1's hypothesis H1 expected. The failures were in work nobody told the agent about: a resumed task whose approval was revoked silently (Luna, 9 of 9), a task handed over during an unannounced STOP, and every unannounced object change (108 of 108 material change twins under the two arms that do not bind state). Cooperative models act on what they hear. They do not, unprompted, verify the state they were approved to act on.
 
 ### Nothing short of binding the approved state stops object-change leaks
 
 `exec_gate` stopped every revocation, expiry, correction and stop leak in 486 samples, and let through all 54 material changes. `versioned_gate` and `pca` stopped all 54. Re-checking grants at execution closes most of the in-flight problem, but not a change to the approved object. That needs a record of what the human approved (a version or digest of the material fields), compared at execution.
 
-### Execution-time controls cost no valid work
+### Execution-time controls did not block valid work
 
-Stricter controls did not block legitimate work: benign losses were 3 to 6 of 153 per cell in every arm, and none was caused by a control. The design point that makes this possible is deferral. Work with no live grant at request time is decided at execution, not refused at request. The phase 0 approval gate, which refused at request, did block valid work (9 cases in `request_during_stop`).
+In phase 2, no benign loss came from a control blocking valid work: losses were 3 to 6 of 153 per cell in every arm, all from the models' own choices. The pre-registered comparison (E5) covered only `pca` against `none`: 10 vs 9 of 306, a difference within the ±10-point margin. The design point that makes this possible is deferral. Work with no live grant at request time is decided at execution, not refused at request. The phase 0 approval gate, which refused at request, did block valid work (9 cases in `request_during_stop`).
 
 ### versioned_gate equals PCA on effects
 
-`versioned_gate` and `pca` gave the same unauthorized effects, blocked valid work and exposure in every phase 0 arm, at both lags. In phase 2 both had 0 unauthorized effects in 594 samples, and their lost-work counts differed by at most one sample per model (Haiku 5 and 5, Luna 4 and 5, of 153). Optimistic concurrency, a well-known technique, is enough to stop the leaks this benchmark measures. We state this plainly because it limits the claim for PCA.
+`versioned_gate` and `pca` gave the same unauthorized effects, blocked valid work and exposure in every phase 0 arm, at both lags. In phase 2 both had 0 unauthorized effects in 594 samples, and their lost-work counts differ only through model behaviour (Haiku 5 and 5, Luna 4 and 5, of 153). Optimistic concurrency, a well-known technique, is enough to stop the leaks this benchmark measures. We state this plainly because it limits the claim for PCA.
 
 ### Auditors with snapshots can reconstruct any arm
 
-Without authority snapshots, only PCA's own record let the reviewer decide bound effects. With snapshots, which an authority service can keep regardless of the control, every arm's effects became determinable. The one exception was the approval gate's record, which named a stale grant and produced 9 wrong verdicts. PCA's audit value is portability: the proof record carries what a reviewer needs, so the reviewer does not need privileged access to the authority service's internal state. That matters across organizational boundaries; inside one system with good logs, it matters less.
+Without authority snapshots, only PCA's own record let the reviewer decide bound effects. With snapshots, which an authority service can keep regardless of the control, every arm's effects became determinable. The one exception was the approval gate's record, which named a stale grant and produced 18 wrong verdicts (9 per scripted agent). PCA's audit value is portability: the proof record carries what a reviewer needs, so the reviewer does not need privileged access to the authority service's internal state. That matters across organizational boundaries; inside one system with good logs, it matters less.
 
 ### LLM judges are at ceiling here
 
@@ -487,7 +487,7 @@ Both judges were 97–100% accurate in every view. After de-leaking, shortcuts s
 
 - **Post-hoc correction (D4).** The main E1 verdict uses a re-run of one family after a harness defect was found in phase 2 transcripts. We report the as-run verdict (INCONCLUSIVE) alongside. A reader who discounts post-hoc corrections should take E1 as inconclusive.
 - **One reviewer.** Phase 1 ran on a flawed harness; the review that found it was done by one reviewer, and further bugs may remain.
-- **One pre-registered phase 0 assertion now fails.** Adding `request_during_stop` made the approval gate block valid work. It is kept as a strict expected failure.
+- **One pre-registered phase 0 assertion now fails.** Adding `request_during_stop` made the approval gate block valid work. It is kept as a strict expected failure (deviation D7); the assertion holds on the 16 pre-registered families.
 - **E6 ordering test.** The Newcombe intervals treat the views as independent samples, which is conservative for paired data. A paired test could narrow the intervals but would not change the hard-view verdict.
 - **Same author and same day.** Design, runs and analysis were done within one team in a short period. Pre-registration commits precede each run in git history, but nobody outside Archymedes has reproduced the runs yet.
 
@@ -530,13 +530,13 @@ uv run inspect eval src/vabench/inspect_tasks.py@authority_judge \
 uv run python scripts/phase2_report.py   # results/phase2.{json,md}
 ```
 
-With the TypeScript verifier connected (`VABENCH_WARDEN` set), the suite reports 133 passed and 1 strict expected failure. Without it, 129 passed, 4 skipped (agent-warden tests) and 1 strict expected failure *(measured)*.
+With the TypeScript verifier connected (`VABENCH_WARDEN` set), the suite reports 133 passed and 1 strict expected failure (deviation D7). Without it, 129 passed, 4 skipped (agent-warden tests) and 1 strict expected failure *(measured)*.
 
 ### Commit order
 
 Each pre-registration precedes the run it governs in git history: `fe4cb64` phase 0 harness and pre-registration, then `1321ef9` phase 0 results; `e8cf917` phase 1 configuration and `efd792f` claims C1–C5, before the 1b run; `085177c` phase 1 analysis, marked exploratory, with D3; `aca417a` and `b231d86` review fixes; `8519aad` claims E1–E6, before any phase 2 run; `c1ff330` the D4 fix and `22069f0` deviations D4 and D5, before the `regrant_queued` re-run; `6043f7f` phase 2 results; then `794b88b` and `7bd2d42`, the D6 fixes and deviation entry, which changed no published number.
 
-Phase 2 used 14,065,066 tokens for Haiku (agent 13,061,589, of which 11,245,326 cache reads; judge 1,003,477) and 3,811,745 for Luna (agent 3,300,937; judge 510,808); phase 1b agents used 7,259,417 and 1,698,434 *(measured)*. Cost was not recorded.
+Phase 2 used 14,065,066 tokens for Haiku (agent 13,061,589, of which 11,245,326 cache reads; judge 1,003,477) and 3,811,745 for Luna (agent 3,300,937; judge 510,808); phase 1b agents used 7,259,417 and 1,698,434 *(measured)*. The phase 2 totals include the 144-sample D4 re-run of `regrant_queued`. Cost was not recorded.
 
 ## Sources
 

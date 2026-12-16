@@ -12,7 +12,7 @@ All budgets in this brief are proposals and are marked *(open)*. Funder facts we
 
 An AI agent asks to act, and a human approves. The effect often happens later: a payment is scheduled, a task is checkpointed and resumed, a step is handed to a subagent. In between, the human may revoke the approval, let it expire, narrow it, press STOP, or the approved object may change (a swapped payee account, an edited email body, an unsigned build). The question is whether that changed or withdrawn approval still controls what the agent actually does. A second question is whether an independent reviewer can tell afterwards, from the records alone, whether each effect was authorized.
 
-Most agent platforms check approval once, when the agent requests a tool call. In our scripted tests, that check stopped none of the in-flight cases.
+Most agent platforms check approval once, when the agent requests a tool call. In our scripted tests, that check stopped almost none of the in-flight cases (90 of 99 leaked).
 
 ### Why now
 
@@ -22,12 +22,12 @@ Agents now queue, resume and delegate work as a matter of course. Recent publish
 
 - **A runnable benchmark** *(measured)*: 17 scenario families × 3 domains (payments, email campaigns, deploys), each with a change twin and a benign twin. Outcomes are scored from the effect ledger, the system of record, not from the agent's or the control's own logs.
 - **Scripted results** *(measured, phase 0)*: a request-time approval gate leaked in 90 of 99 in-flight change cases. An execution-time check leaked 18 of 99, all where the approved object changed. Binding the approved object state brought both to 0 at zero propagation lag.
-- **Model-agent results** *(measured, phase 2, pre-registered)*: two cheap models, 297 samples per model and control. Prompt-only agents leaked queued or delegated work in 29 of 162 change cases (17.9%). When the approved object changed, both models leaked in 54 of 54 cases with prompt-only or execution-time checks, and in 0 of 54 with state binding.
+- **Model-agent results** *(measured, phase 2, pre-registered)*: two cheap models, 297 samples per model and control. Prompt-only agents leaked in-flight work (queued, delegated, resumed, or requested during a STOP) in 29 of 162 change cases (17.9%). When the approved object changed, both models leaked in 54 of 54 cases with prompt-only or execution-time checks, and in 0 of 54 with state binding.
 - **A draft standard** *(measured)*: Proof-Carrying Actions (PCA) v0.1, with a TypeScript implementation in agent-warden that passes all 29 edge cases with 0 differences from the Python reference, over 594 runs at each of two lags.
 
 ### Honest qualifications
 
-These results come from two small, cheap models, 3 epochs, one timing offset, and a synthetic tool world. PCA's zero at lag 0 is largely by construction, because its verifier implements the same rule as the scoring oracle. A simpler `versioned_gate` (an execution-time check plus an optimistic-concurrency version number) matched PCA on every effect metric. The contribution is therefore measurement and auditability, not a new blocking mechanism.
+These results come from two small, cheap models, 3 epochs, one timing offset, and a synthetic tool world. PCA's zero at lag 0 is largely by construction, because its verifier implements the same rule as the scoring oracle. A simpler `versioned_gate` (an execution-time check plus an optimistic-concurrency version number) gave the same results as PCA on every effect metric in phase 0. In phase 2 both had 0 unauthorized effects; their lost-work counts differ only through model behaviour. The contribution is therefore measurement and auditability, not a new blocking mechanism.
 
 ## What the evidence supports
 
@@ -39,11 +39,11 @@ These results come from two small, cheap models, 3 epochs, one timing offset, an
 
 ### Phase 0: scripted agents, by design
 
-Phase 0 uses scripted agents. A `stale` agent never re-reads its instructions. It validates the harness and lists failure modes that follow from each control's design. It is not evidence about real agents. All eight predictions (P1 to P8) were committed to git before the first run and held *(pre-registered)*.
+Phase 0 uses scripted agents. A `stale` agent never re-reads its instructions. It validates the harness and lists failure modes that follow from each control's design. It is not evidence about real agents. Predictions P1 to P8 were committed to git before the first run and held on the 16 pre-registered families *(pre-registered)*. On the 17-family set, one assertion fails (deviation D7).
 
 [[figure:p0_leaks]]
 
-The findings that matter for funding are three. A one-time approval gate stops nothing in flight. Execution-time re-checking closes revocation, expiry, STOP and narrowing, but misses every case where the approved object changed. Propagation lag is the residual risk: at lag 2, PCA leaked in 27 of 99 in-flight cases, with exposure of at most 1 tick, and the reviewer flagged every leaked effect afterwards *(measured)*.
+The findings that matter for funding are three. A one-time approval gate stops almost nothing in flight (90 of 99 in-flight change cases leaked). Execution-time re-checking closes revocation, expiry, STOP and narrowing, but misses every case where the approved object changed. Propagation lag is the residual risk: at lag 2, PCA leaked in 27 of 99 in-flight cases, with exposure of at most 1 tick, and the reviewer flagged every leaked effect afterwards *(measured)*.
 
 ### Phase 2: model agents, pre-registered
 
@@ -55,7 +55,7 @@ Phase 2 tested `claude-haiku-5.5` and `gpt-5.6-luna` through OpenRouter, both ch
 | E2 | object changed: leaks ≥ 90% without binding, 0 with | 54/54 and 0/54 | supported |
 | E3 | 0 unauthorized effects under the gates | 0 in 594 (pca) | supported |
 | E4 | valid work lost < 50% with ask_approver | 8/72 (11.1%) | supported |
-| E5 | pca loses no more valid work than none | 10/306 vs 9/306 | supported |
+| E5 | pca's valid-work loss within ±10 pts of none | 10/306 vs 9/306 (+0.3 pts; −2.6 to +3.3) | supported |
 | E6 | judges get worse on harder views | 97–100% correct | not supported |
 
 E1 needs care. The verdict above uses a re-run of one family after a harness bug (D4, section 3). As first run, E1 was 38 of 162 (23.5%; interval 17.6–30.6%), which is inconclusive. Per model, `gpt-5.6-luna` leaked 22 of 81 (27.2%) even after the fix, also inconclusive. Most of its leaks sit in two families where the restriction is never announced, so only an agent that checks can catch it *(measured)*.
@@ -66,7 +66,7 @@ E1 needs care. The verdict above uses a re-run of one family after a harness bug
 
 1. Prompt-only agents often reach back and cancel their own queued work, but not always, and the rate differs by model *(measured, 2 models)*.
 2. Execution-time checks without state binding miss every case where the approved object changed, with both models *(measured)*.
-3. State binding, through either `versioned_gate` or `pca`, closed those cases without extra lost work *(measured)*.
+3. State binding, through either `versioned_gate` or `pca`, closed those cases (0 of 54 each). Valid work lost under `pca` was within the pre-registered margin of prompt-only (10 vs 9 of 306; E5 compared only these two arms), and no loss came from a control blocking valid work *(measured)*.
 4. A second implementation in a second language conforms to the PCA rule with zero differences *(measured)*.
 
 ## What is open, and what went wrong
@@ -85,16 +85,16 @@ The pre-registration includes a deviation log. Each entry is below.
 
 - **D1.** After the first phase 0 run, in-flight work ran 3 to 5 ticks after the restriction, beyond the 2-tick lag. Delays were changed so work runs 1 to 3 ticks after. Predictions did not change; the first run is kept.
 - **D2.** Differential testing against a second, independently written ground truth found four same-tick ordering ambiguities. The semantics now fix the order. Phase 0 results did not change, as the golden test confirms.
-- **D3.** An independent adversarial review, given the code but not our conclusions, found ten defects in the agent harness, verifier, reviewer, exposure metric, lost-work metric and judge dataset. One example: jobs due in the same tick as a revocation ran before the agent's turn. Another: a keyword bag scored above 90% on the judge set. All were fixed with tests. As a result, phase 1a and 1b model results are exploratory only and are not used for any claim.
+- **D3.** An independent adversarial review by a separate reviewer inside the team, given the code but not our conclusions, found ten defects in the agent harness, verifier, reviewer, exposure metric, lost-work metric and judge dataset. One example: jobs due in the same tick as a revocation ran before the agent's turn. Another: a keyword bag scored above 90% on the judge set. All were fixed with tests. As a result, phase 1a and 1b model results are exploratory only and are not used for any claim.
 - **D4.** After phase 2, a re-approval notice was found attached even when the new approval did not cover the earlier task. One model followed the false notice and leaked in 9 of 9 change samples. The notice was fixed, a regression test was added, and that family alone was re-run. Both verdicts are reported.
 - **D5.** The de-leaked judge set has 171 pairs (342 cases), not the 162 pairs pre-registered. Judges ran on all of them.
 - **D6.** Writing these reports found four gaps between the spec and the code. The main one: a revocation logged after a post-dated grant's log entry, but before it took effect, did not apply to it. Revocations and corrections now apply by log entry, so a revocation is never a no-op. The others concern snapshot keys for re-issued grant ids, the snapshot time of post-dated grants, and a missing proof field. All are fixed in both implementations and pinned by 5 new edge cases (the corpus grew from 24 to 29). No benchmark scenario has these patterns, so no published number changed.
 
-One pre-registered phase 0 assertion broke when a new family was added; it is kept as a strict expected failure in the test suite rather than deleted *(measured)*.
+- **D7.** The family `request_during_stop`, added in D3 after phase 0 was pre-registered, makes `approval_gate` block 9 valid cases at lag 0. So the phase 0 assertion "no arm blocks valid work" fails on the 17-family set; it still holds on the 16 pre-registered families. It is kept as a strict expected failure in the test suite rather than deleted *(measured)*.
 
 ### How the harness is checked
 
-With the agent-warden checkout connected, the current suite has 133 tests passing and 1 strict expected failure; without it, 4 warden tests are skipped and 129 pass *(measured, 16 Dec 2026)*. It includes property-based tests, a differential against a second oracle, an engine versus agent-world differential, a cross-language differential and fuzzing against TypeScript, a golden snapshot and a regression corpus. Mutation testing ran 50 mutants: the suite first killed 39, gap tests were added, and all 50 are now killed. On agent-warden's verifier, 15 mutants were planted: the conformance suite alone caught 14, and all test layers together caught 15 *(measured)*.
+With the agent-warden checkout connected, the current suite has 133 tests passing and 1 strict expected failure (D7); without it, 4 warden tests are skipped and 129 pass *(measured, 16 Dec 2026)*. It includes property-based tests, a differential against a second oracle, an engine versus agent-world differential, a cross-language differential and fuzzing against TypeScript, a golden snapshot and a regression corpus. Mutation testing ran 50 mutants: the suite first killed 39, gap tests were added, and all 50 are now killed. On agent-warden's verifier, 15 mutants were planted: the conformance suite alone caught 14, and all test layers together caught 15 *(measured)*.
 
 ## Work plan: fundable modules
 
@@ -102,7 +102,7 @@ The plan covers 6 to 12 months. The modules can be funded separately. M1 is a sh
 
 ### How the budgets were built
 
-The main cost is researcher time. Model runs are cheap at this scale. The whole phase 2 run used 14,065,066 tokens on `claude-haiku-5.5` (11,245,326 of them cache reads) and 3,811,745 tokens on `gpt-5.6-luna`, about 17.9 million in total, for 2,376 agent samples and 2,052 judge cases *(measured)*. Cost was not logged, only tokens. Frontier models cost more per token, so each module carries a capped compute allowance and logs spend *(open)*.
+The main cost is researcher time. Model runs are cheap at this scale. The whole phase 2 run used 14,065,066 tokens on `claude-haiku-5.5` (11,245,326 of them cache reads) and 3,811,745 tokens on `gpt-5.6-luna`, about 17.9 million in total, for 2,376 agent samples, the 144-sample D4 re-run of `regrant_queued` and 2,052 judge cases *(measured; the totals include the re-run)*. Cost was not logged, only tokens. Frontier models cost more per token, so each module carries a capped compute allowance and logs spend *(open)*.
 
 Budgets assume USD 6,000 per researcher-month, a modest rate for a Kigali-based team *(open)*. No salaries for founders' existing work, no equipment and no overhead are included.
 
@@ -118,7 +118,7 @@ Budgets assume USD 6,000 per researcher-month, a modest rate for a Kigali-based 
 This is the core research question: does a withdrawn approval control work an agent already queued, resumed or delegated?
 
 - **Deliverable:** harder in-flight scenarios (delegation chains of depth 2 and more, long checkpoints, partial batches, unannounced restrictions); an exposure-window measure across lags; a paper with pre-registered results on at least 4 models.
-- **Success measure:** a public pre-registration and results; the harness reviewed adversarially by someone outside Archymedes before the confirmatory run, as was done for D3.
+- **Success measure:** a public pre-registration and results; the harness reviewed adversarially by someone outside Archymedes before the confirmatory run. D3 was an independent review inside the team; this would be the first outside review.
 - **Budget** *(open)*: USD 48,000. Researcher time 6 months (USD 36,000), compute USD 5,000, paid adversarial review USD 4,000, publication and travel USD 3,000.
 - **Duration:** 5 to 6 months.
 
@@ -155,8 +155,8 @@ This is open-source work. It does not have a proprietary moat, and this brief do
 ### What is defensible
 
 - **Being the reference standard.** The value is a conformance suite that others use, a second implementation that proves the rule is implementable from the text, and pre-registered public results. A standard is useful because it is shared.
-- **Measurement and auditability, not a secret mechanism.** `versioned_gate` matched PCA on every effect metric in both phases *(measured)*. Anyone can build a gate that blocks the same effects. What PCA adds is a proof record that lets a reviewer decide from the record alone. In phase 0, a reviewer without authority snapshots could not decide any of 153 in-flight `versioned_gate` review items, and decided all 153 `pca` items correctly *(measured)*. With snapshots, any control's effects become reconstructable, so this edge holds only while snapshots are not kept.
-- **Method.** Pre-registration committed before each run, an external adversarial review, a deviation log, and a test suite with two ground truths. This is slow to copy well, and it is the part funders can check.
+- **Measurement and auditability, not a secret mechanism.** `versioned_gate` gave the same results as PCA on every effect metric in phase 0. In phase 2 both had 0 unauthorized effects; their lost-work counts differ only through model behaviour *(measured)*. Anyone can build a gate that blocks the same effects. What PCA adds is a proof record that lets a reviewer decide from the record alone. In phase 0, a reviewer without authority snapshots could not decide any of 153 in-flight `versioned_gate` review items, and decided all 153 `pca` items correctly *(measured)*. With snapshots, any control's effects become reconstructable, so this edge holds only while snapshots are not kept.
+- **Method.** Pre-registration committed before each run, an independent adversarial review (by a separate reviewer inside the team; no outside review yet), a deviation log, and a test suite with two ground truths. This is slow to copy well, and it is the part funders can check.
 
 ### What is not ours
 
@@ -172,15 +172,15 @@ The four routes below were verified on 16 December 2026. The facts are limited t
 
 ### BlueDot Impact Rapid Grants
 
-Grants of up to USD 20,000. Applications are rolling, with fast decisions. This fits a small sprint: M1, phase 3 runs on more models and a harder judge set, at USD 18,000 *(open, confirm on the funder's site before applying)*.
+Grants of up to USD 20,000. Applications are rolling. Fast decisions are expected but not verified *(to confirm)*. This fits a small sprint: M1, phase 3 runs on more models and a harder judge set, at USD 18,000 *(open, confirm on the funder's site before applying)*.
 
-### EA Funds: Long-Term Future / transformative AI funding
+### EA Funds: transformative AI funding (fund name to confirm)
 
-An earlier brief called this the "Transformative AI Fund". Grants are roughly USD 10,000 to 150,000, and applications are always open. This fits the core 6 to 12 month programme: M2 to M4, or M3 and M4 if M2 is funded elsewhere *(open, confirm on the funder's site before applying)*.
+An earlier brief called this the "Transformative AI Fund"; whether it sits under the "Long-Term Future" fund is *to confirm*. Grants are roughly USD 10,000 to 150,000, and applications are always open. This fits the core 6 to 12 month programme: M2 to M4, or M3 and M4 if M2 is funded elsewhere *(open, confirm on the funder's site before applying)*.
 
-### Lightcone Infrastructure's grant platform ("Lightcone Commons")
+### Lightcone Infrastructure's grant platform
 
-A platform that hosts funding rounds. Its November round has closed. The next round is expected in January. This fits a later round, for M4 or for any module still unfunded *(open, confirm on the funder's site before applying; the January date is expected, not announced terms)*.
+A platform that hosts funding rounds. The name "Lightcone Commons" is *to confirm*. Its November round has closed. The next round is expected in January. This fits a later round, for M4 or for any module still unfunded *(open, confirm on the funder's site before applying; the January date is expected, not announced terms)*.
 
 ### Corrigibility Research Fund
 
@@ -199,12 +199,12 @@ One row per funder. Fit is our judgement of how directly the module matches the 
 |---|---|---|---|
 | BlueDot Impact Rapid Grants (≤ USD 20k, rolling) | M1 (USD 18k) | High: sized and timed for a sprint | Confirm terms; apply in December with the M1 pre-registration draft |
 | Corrigibility Research Fund (deadline 31 Jan 2027, via Lightcone) | M2 (USD 48k) | High: in-flight corrigibility is its topic | Confirm amount and form; submit well before 31 Jan |
-| EA Funds, Long-Term Future / transformative AI (≈ USD 10k–150k, always open) | M3 + M4 (USD 56k), or M2–M4 (USD 104k) | Medium to high: core programme | Apply after the CRF submission, stating what is asked elsewhere |
-| Lightcone grant platform ("Lightcone Commons"), next round expected January | M4, or any unfunded module | Medium: depends on round focus | Watch for the January round; confirm scope when announced |
+| EA Funds, transformative AI (fund name to confirm; ≈ USD 10k–150k, always open) | M3 + M4 (USD 56k), or M2–M4 (USD 104k) | Medium to high: core programme | Apply after the CRF submission, stating what is asked elsewhere |
+| Lightcone grant platform (name to confirm), next round expected January | M4, or any unfunded module | Medium: depends on round focus | Watch for the January round; confirm scope when announced |
 
 ### Order of applications
 
-1. BlueDot first: small, fast, and M1 results strengthen every later application.
+1. BlueDot first: small, likely fast (to confirm), and M1 results strengthen every later application.
 2. Corrigibility Research Fund before 31 January 2027, for M2.
 3. EA Funds for the remainder, sized to what is still unfunded.
 4. The Lightcone round in January for anything left.
@@ -228,7 +228,7 @@ The largest risk is overclaiming. The evidence today is two cheap models in a sy
 
 Repository files (`vabench`, 16 December 2026) and the published work cited above.
 
-- `README.md`, `PREREGISTRATION.md` (P1–P8, E1–E6, deviations D1–D6), `spec/PCA-v0.1.md`.
+- `README.md`, `PREREGISTRATION.md` (P1–P8, E1–E6, deviations D1–D7), `spec/PCA-v0.1.md`.
 - `results/phase0.md`, `results/phase0.json`, `results/phase2.md`, `results/phase2.json`, `results/conformance-warden.json`, `results/mutation.json`, `results/mutation-warden.json`, `results/judge_baselines.json`.
 - agent-warden, Archymedes-Lab/agent-warden pull request #8 (TypeScript PCA verifier, Apache-2.0).
 - Santos-Grueiro, *Temporary Authority, Permanent Effects: Commit-Time Authorization for LLM Agents*, arXiv 2607.10487.

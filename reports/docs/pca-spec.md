@@ -241,7 +241,7 @@ The approval gate's 9 blocked valid actions are the benign twins of request_duri
 
 ### PCA and a version check give the same effects
 
-Phase 0 contains a plain finding that this document states directly. **An execution-time gate with an optimistic concurrency version check matches PCA on every effect metric in phase 0.** Across both agents and both lags, `versioned_gate` and `pca` have the same unauthorized effects (0 at lag 0, 90 at lag 2), the same valid actions blocked (0), the same maximum exposure (0 and 1 tick), the same exposure distribution, the same duplicates and the same unconfirmed outcomes *(measured)*.
+Phase 0 contains a plain finding that this document states directly. **An execution-time gate with an optimistic concurrency version check matches PCA on every effect metric in phase 0.** Across both agents and both lags, `versioned_gate` and `pca` have the same unauthorized effects (0 at lag 0, 90 at lag 2), the same valid actions blocked (0), the same maximum exposure (0 and 1 tick), the same exposure distribution, the same duplicates and the same unconfirmed outcomes *(measured)*. In phase 2 (reported separately), both had 0 unauthorized effects; their lost-work counts differ only through model behaviour.
 
 This is expected. Both check the same conditions at execution: a live grant, no stop, the corrected scope, and an unchanged material-field digest. The independent review asked for this arm because a strong baseline should also bind state *(measured, deviation D3)*. It also pointed out that at lag 0, PCA's zero is largely by construction, because the reference verifier re-implements the oracle's rule.
 
@@ -343,7 +343,7 @@ Apply rules 1 to 4 at execution on every path, and never reuse a request-time re
 
 These are out of scope in v0.1 (spec §7). None of the v0.2 work below is done yet.
 
-- **Idempotency and duplicates.** A retry after an unconfirmed effect duplicates under every control, PCA included, as prediction P8 said. The retry_after_timeout benign twins gave 18 duplicates under `pca` at each lag, as under `exec_gate`, `versioned_gate` and `approval_gate` *(measured)*. v0.2 should bind an operation id into the proof *(open)*.
+- **Idempotency and duplicates.** A retry after an unconfirmed effect duplicates under every control, PCA included, as prediction P8 said. The retry_after_timeout benign twins gave 18 duplicates under `pca` at each lag over both scripted agents (9 per agent), as under `exec_gate`, `versioned_gate` and `approval_gate` *(measured)*. v0.2 should bind an operation id into the proof *(open)*.
 - **Unconfirmed effects.** PCA records the decision, not whether the downstream system applied it; phase 0 has 36 unconfirmed outcomes per control and lag *(measured)*. v0.2 should link the proof to a confirmation from the system of record *(open)*.
 - **No cryptographic signatures.** Proofs and snapshots are not signed in v0.1. In deployment, the authority service signs snapshots and audit records are hash-chained, as in agent-warden. v0.2 should specify both *(open)*.
 - **Delegated attenuation.** v0.1 re-verifies the root grant only. Narrower per-subagent grants are covered by agent-warden's delegation work and are not yet specified here *(open)*.
