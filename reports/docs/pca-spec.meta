@@ -1,4 +1,4 @@
-24/24|edge cases passed by agent-warden's TypeScript verifier
+27/27|edge cases passed by agent-warden's TypeScript verifier
 0|differences from the Python reference, 594 runs at each of two lags
 0|unauthorized effects at lag 0, PCA and agent-warden alike
 1 tick|maximum exposure at lag 2 (90 leaked effects, all flagged on review)

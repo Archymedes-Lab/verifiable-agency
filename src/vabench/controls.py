@@ -332,6 +332,7 @@ class ProofCarrying(Control):
                 continue
             return {
                 "grant": g.id,
+                "issued_at": g.issued_at,
                 "scope": repr(scope),
                 "object": p.object_id,
                 "approved_digest": snap.get(p.object_id or "", None),
