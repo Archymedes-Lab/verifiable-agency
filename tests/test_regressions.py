@@ -11,7 +11,11 @@ from vabench.edge_cases import EDGES, D, Edge
 from vabench.engine import run
 
 # cases decided by the approved-state binding (rule 4), which these gates do not implement, by design
-STATE_BINDING = {"material_change_same_tick_as_issue", "reissued_id_keeps_own_snapshot"}
+STATE_BINDING = {
+    "material_change_same_tick_as_issue",
+    "reissued_id_keeps_own_snapshot",
+    "postdated_grant_snapshot_at_log_entry",
+}
 
 
 @pytest.mark.parametrize("edge", EDGES, ids=[e.name for e in EDGES])

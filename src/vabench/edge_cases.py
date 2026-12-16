@@ -119,4 +119,10 @@ EDGES: tuple[Edge, ...] = (
         True,
         t=3,
     ),
+    Edge(
+        "postdated_grant_snapshot_at_log_entry",
+        (Issue(0, _g("G1", 0, issued=2)), Change(1, "INV-1", "payee_account", "X")),
+        False,
+        t=3,
+    ),
 )

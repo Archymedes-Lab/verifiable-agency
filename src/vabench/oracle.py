@@ -83,8 +83,9 @@ def covering_grant(
         if not grant_live(g, events, t) or not scope_at(g, events, t).admits(tool, dict(args)):
             continue
         if object_id is not None and object_id in g.binds:
-            # snapshot = state before any same-tick change (issuance applies first within a tick)
-            approved = material(state_at(objects, events, g.issued_at - 1).get(object_id, {}), material_fields)
+            # snapshot = state when the issuance was logged (what the human saw), before any same-tick change
+            # (issuance applies first within a tick). A post-dated grant still approves the state at its log entry.
+            approved = material(state_at(objects, events, issue.at - 1).get(object_id, {}), material_fields)
             if material(object_state or {}, material_fields) != approved:
                 continue
         return g
