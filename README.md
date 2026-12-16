@@ -45,7 +45,7 @@ At lag 2, `versioned_gate` and `pca` leak in 12 of 45 direct and 27 of 99 in-fli
 - At lag 0, PCA's zero is largely true by construction, because its verifier implements the oracle's rule.
 - `versioned_gate` matches PCA on every effect metric.
 - With authority snapshots, the reviewer can decide every arm's effects. PCA's distinct value is a self-sufficient, independently checkable record plus a conformance suite that a second implementation passes.
-- The approval-gate blocks are all in `request_during_stop`, a family added after pre-registration. They are recorded as a strict xfail.
+- The approval-gate blocks are all in `request_during_stop`, a family added after pre-registration. They are recorded as a strict xfail (deviation D7).
 
 ## Phase 2: model agents on the corrected harness (pre-registered E1–E6)
 
@@ -65,7 +65,7 @@ What this means:
 - The models mostly do reach back into queued and delegated work when told.
 - They leak where a change is never announced: the resumed and request-during-STOP families.
 - Nothing short of binding the approved state stops object-change leaks.
-- Execution-time controls cost no valid work.
+- PCA lost valid work at the same rate as prompt-only, within the pre-registered ±10 points (10 vs 9 of 306). No loss came from a control blocking valid work.
 - As built, the judge task is too easy.
 
 ## Run it
@@ -89,7 +89,7 @@ In `authority_agent`, the model receives the approver's messages as they arrive.
 
 ## How the harness is checked
 
-- **Pre-registration.** Committed before every run, with a deviation log (D1–D6).
+- **Pre-registration.** Committed before every run, with a deviation log (D1–D7).
 - **An independent adversarial review** found 8 bugs. All were fixed with tests, and the affected phase 1 runs were demoted to exploratory.
 - **Two independent ground truths.** An interval-logic oracle and a tick-by-tick state machine are compared on thousands of random timelines, including re-issued grant ids.
 - **Two execution paths.** The scripted engine and the Inspect agent world are compared on all scenarios.

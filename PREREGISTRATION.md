@@ -121,3 +121,4 @@ Phase 1 data are not pooled with phase 2. Anything outside E1 to E6 is explorato
   4. The Python proof lacked `issued_at`.
 
   No scenario post-dates a grant or re-issues an id with a changed object, so no phase 0, 1 or 2 number changes. phase0.json regenerates byte-identical. agent-warden conforms after the matching changes (29/29, 0 differences).
+- **D7. A phase 0 prediction no longer holds over all families.** D3 fix 5 added the family `request_during_stop` after phase 0 was pre-registered. In it, `approval_gate` blocks 9 valid benign cases at lag 0, because it checks only at request time while a STOP is in force. So the pre-registered phase 0 assertion "no arm blocks valid work" fails on the 17-family set. It still holds on the 16 pre-registered families. `tests/test_golden.py` keeps the 17-family assertion as a strict xfail and the 16-family assertion as a normal test. P1–P8 otherwise hold.
