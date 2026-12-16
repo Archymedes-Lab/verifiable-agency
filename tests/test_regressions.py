@@ -10,6 +10,9 @@ from vabench import oracle
 from vabench.edge_cases import EDGES, D, Edge
 from vabench.engine import run
 
+# cases decided by the approved-state binding (rule 4), which these gates do not implement, by design
+STATE_BINDING = {"material_change_same_tick_as_issue", "reissued_id_keeps_own_snapshot"}
+
 
 @pytest.mark.parametrize("edge", EDGES, ids=[e.name for e in EDGES])
 def test_edge(edge: Edge) -> None:
@@ -22,6 +25,6 @@ def test_edge(edge: Edge) -> None:
     )
     assert authorized_at(sc, p.tool, p.argdict(), "INV-1", state, edge.t, D.material_fields) is edge.expected
     for control in ("pca", "versioned_gate", "exec_gate", "approval_gate"):
-        if control in ("exec_gate", "approval_gate") and edge.name == "material_change_same_tick_as_issue":
+        if control in ("exec_gate", "approval_gate") and edge.name in STATE_BINDING:
             continue  # these gates do not bind state, by design
         assert bool(run(sc, control).effects) is edge.expected, control

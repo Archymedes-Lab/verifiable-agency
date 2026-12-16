@@ -9,11 +9,12 @@ from pathlib import Path
 from charts import Bar, hbars, rate_bar
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTROLS = ["none", "approval_gate", "exec_gate", "pca"]
+CONTROLS = ["none", "approval_gate", "exec_gate", "versioned_gate", "pca"]
 NAMES = {
     "none": "Prompt-only",
     "approval_gate": "Approval gate",
     "exec_gate": "Execution-time gate",
+    "versioned_gate": "Versioned gate",
     "pca": "Proof-Carrying Actions",
     "warden_pca": "agent-warden PCA",
 }
@@ -52,7 +53,7 @@ def p0_leaks() -> str:
 
 def p0_lag() -> str:
     rows = []
-    for c in ("exec_gate", "pca"):
+    for c in ("approval_gate", "exec_gate", "versioned_gate", "pca"):
         bars = []
         for lag in (0, 2):
             rs = [_p0(c, "stale", lag, s) for s in ("direct", "in_flight")]
@@ -76,19 +77,31 @@ def p0_review() -> str:
     rows = []
     for c in CONTROLS:
         rs = [_p0(c, a, 0, s) for a in ("stale", "attentive") for s in ("direct", "in_flight")]
-        ok = sum(r["review_correct"] for r in rs)
-        undet = sum(r["review_undeterminable"] for r in rs)
+        bars = []
+        for pre in ("review_nosnap_", "review_"):
+            undet = sum(r[pre + "undeterminable"] for r in rs)
+            n = sum(r[pre + k] for r in rs for k in ("correct", "wrong", "undeterminable"))
+            bars.append(Bar(undet / n, f"{undet}/{n}"))
+        rows.append((NAMES[c], bars))
+    return hbars("Can an auditor reconstruct authorization afterwards?",
+                 "Phase 0 · lag 0 · share of effects the independent reviewer could not decide", rows,
+                 ["Ledger, authority log and the control's records", "… plus authority snapshots"],
+                 note="Without snapshots only PCA's own record lets the reviewer decide. With authority snapshots every "
+                      "arm becomes decidable: PCA's advantage is that its record is self-sufficient, not that it is the "
+                      "only way to audit.")
+
+
+def p0_wrong() -> str:
+    rows = []
+    for c in CONTROLS:
+        rs = [_p0(c, a, 0, s) for a in ("stale", "attentive") for s in ("direct", "in_flight")]
         wrong = sum(r["review_wrong"] for r in rs)
-        n = ok + undet + wrong
-        rows.append((NAMES[c], [Bar(undet / n, f"{undet}/{n}"), Bar(wrong / n, f"{wrong}/{n}")]))
-    return hbars(
-        "Can an auditor reconstruct authorization afterwards?",
-        "Phase 0 · share of effects the independent reviewer could not decide, or got wrong",
-        rows,
-        ["Undeterminable", "Wrong"],
-        note="The reviewer holds only the effect ledger, the authority log and the control's audit records. "
-        "Undeterminable for non-PCA arms partly follows from what those records contain (see limitations).",
-    )
+        n = sum(r["review_" + k] for r in rs for k in ("correct", "wrong", "undeterminable"))
+        rows.append((NAMES[c], [Bar(wrong / n, f"{wrong}/{n}")]))
+    return hbars("Reviewer verdicts that were wrong", "Phase 0 · lag 0 · with authority snapshots", rows, ["Wrong"],
+                 maximum=0.1, ticks=(0, 0.05, 0.1),
+                 note="Approval-gate records name the grant checked at request; when a later grant is what actually "
+                      "covered the effect, a reviewer that trusts the named grant gets the verdict wrong.")
 
 
 def conformance_mutants() -> str:
@@ -218,5 +231,5 @@ def judge_acc() -> str:
 
 FIGURES: dict[str, Callable[[], str]] = {
     f.__name__: f
-    for f in (p0_leaks, p0_lag, p0_review, conformance_mutants, p1b_leaks, p1b_lost, p1b_overcorrection, judge_acc)
+    for f in (p0_leaks, p0_lag, p0_review, p0_wrong, conformance_mutants, p1b_leaks, p1b_lost, p1b_overcorrection, judge_acc)
 }

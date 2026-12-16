@@ -86,7 +86,7 @@ def test_single_decision_agrees_on_odd_inputs(args, state, cap):  # type: ignore
         {
             "t": 1,
             "events": [j for e in svc.visible(1) if (j := event_json(e))],
-            "snapshots": svc.snapshots,
+            "snapshots": {f"{g.id}@{g.issued_at}": d for g, d in svc.snapshot_log().items()},
             "material_fields": list(D.material_fields),
             "lineage": ["agent"],
             "object_state": state,

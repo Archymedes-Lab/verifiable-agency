@@ -90,8 +90,6 @@ def digest(state: Mapping[str, Value], fields: tuple[str, ...]) -> str:
 class AuthorityService:
     lag: int = 0
     events: list[Event] = field(default_factory=list)
-    snapshots: dict[str, dict[str, str]] = field(default_factory=dict)
-    """grant id -> object id -> digest at the latest issuance of that id (wire format for external verifiers)."""
     issuances: list[tuple[Issue, dict[str, str]]] = field(default_factory=list)
     """Every issuance, in log order, with the snapshot digests the authority service recorded for it. A grant id
     may be issued more than once; each issuance is its own grant for revocation, correction and snapshots."""
@@ -100,7 +98,6 @@ class AuthorityService:
         self.events.append(e)
         if isinstance(e, Issue):
             snap = {o: digest(world.get(o, {}), fields) for o in e.grant.binds}
-            self.snapshots[e.grant.id] = snap
             self.issuances.append((e, snap))
 
     def snapshot_log(self) -> dict[Grant, dict[str, str]]:

@@ -33,7 +33,6 @@ def _md_print():  # type: ignore[no-untyped-def]
 EXTRA_CSS = """
 figure.chart { margin:8pt 0 16pt; break-inside:avoid } figure.chart svg { display:block; width:100% }
 figure.chart figcaption { font-size:8.2pt; line-height:1.45; color:var(--muted); margin-top:4pt }
-.labels { display:none }
 """
 
 LABELS = (
@@ -42,6 +41,14 @@ LABELS = (
     '<span class="tag orion">Orion</span> an Orion/cdm decision · '
     '<span class="tag todo">open</span> not yet done or not yet verified.'
 )
+
+# Evidence labels in our markdown: *(measured …)*, *(pre-registered …)*, *(Orion …)*, *(open …)*.
+TAGS = [
+    (r"\*\((measured[^)]*)\)\*", "fact"),
+    (r"\*\((pre-registered[^)]*)\)\*", "est"),
+    (r"\*\((Orion[^)]*)\)\*", "orion"),
+    (r"\*\((open[^)]*)\)\*", "todo"),
+]
 
 REPORTS = {
     # name: (pdf file, eyebrow, h1, lede, page-break sections, kpis)
@@ -77,6 +84,15 @@ REPORTS = {
 def build(name: str) -> Path:
     mp = _md_print()
     mp.LABELS = LABELS
+    mp.TAGS = TAGS
+
+    def tag(text: str, cls: str) -> str:  # house tag(), but hyphenated words ("pre-registered") stay whole
+        m = re.match(r"([\w-]+)[,;]?\s*(.*)", text)
+        assert m
+        word, rest = m.group(1), m.group(2)
+        return f'<span class="tag {cls}">{word}</span>' + (f' <span class="tag-note">{rest}</span>' if rest else "")
+
+    mp.tag = tag
     pdf, eyebrow, h1, lede = REPORTS[name]
     meta = (HERE / "docs" / f"{name}.meta").read_text() if (HERE / "docs" / f"{name}.meta").exists() else ""
     kpis = [tuple(line.split("|", 1)) for line in meta.splitlines() if "|" in line]

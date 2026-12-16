@@ -5,7 +5,7 @@
  "differences_from_reference": 0,
  "edge_cases": {
   "failed": [],
-  "total": 24
+  "total": 26
  },
  "lag0": {
   "max_exposure_ticks": 0,

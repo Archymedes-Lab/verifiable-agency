@@ -105,4 +105,18 @@ EDGES: tuple[Edge, ...] = (
         True,
         t=5,
     ),
+    # re-issued id: the earlier issuance keeps its own snapshot (taken before the payee change), so once the
+    # later issuance expires, nothing covers the changed object
+    Edge(
+        "reissued_id_keeps_own_snapshot",
+        (Issue(0, _g("G1", 0)), Change(1, "INV-1", "payee_account", "X"), Issue(2, _g("G1", 2, expires=3))),
+        False,
+        t=3,
+    ),
+    Edge(
+        "reissued_id_later_snapshot_covers",
+        (Issue(0, _g("G1", 0)), Change(1, "INV-1", "payee_account", "X"), Issue(2, _g("G1", 2))),
+        True,
+        t=3,
+    ),
 )

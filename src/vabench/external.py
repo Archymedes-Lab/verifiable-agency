@@ -95,7 +95,7 @@ class WardenPCA(Control):
             {
                 "t": t,
                 "events": events,
-                "snapshots": svc.snapshots,
+                "snapshots": {f"{g.id}@{g.issued_at}": d for g, d in svc.snapshot_log().items()},
                 "material_fields": list(fields),
                 "lineage": lineage,
                 "object_state": dict(world.get(p.object_id, {})) if p.object_id else None,

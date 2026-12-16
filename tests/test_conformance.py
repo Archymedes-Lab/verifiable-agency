@@ -45,12 +45,11 @@ class LosesSnapshots(ProofCarrying):
         fields: tuple[str, ...],
         lineage: list[str],
     ) -> dict[str, object] | None:
-        snaps, svc.snapshots = svc.snapshots, {}
         issued, svc.issuances = svc.issuances, [(e, {}) for e, _ in svc.issuances]
         try:
             return super()._prove(p, t, svc, world, fields, lineage)
         finally:
-            svc.snapshots, svc.issuances = snaps, issued
+            svc.issuances = issued
 
 
 @pytest.mark.parametrize("cls", [ExpiryOffByOne, LosesSnapshots])
