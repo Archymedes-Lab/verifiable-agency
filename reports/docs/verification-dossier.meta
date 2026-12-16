@@ -1,0 +1,4 @@
+133|tests passed, plus 1 strict xfail (a recorded deviation), with the TypeScript verifier connected
+50/50|Python mutants killed after 11 gap tests (39/50 before)
+29/29|edge cases passed by agent-warden, 0 differences in 594 runs per lag
+0.53|keyword-bag accuracy on the de-leaked judge set (0.94 before; rule parser 1.00)

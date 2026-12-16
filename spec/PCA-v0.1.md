@@ -31,7 +31,7 @@ The digest is the first 16 hex characters of SHA-256 over the material fields as
 | `lineage` | how the action reached execution: `agent`, then `queued`, `resumed` or `delegated` hops |
 | `verified_at` | time of verification, which must be the time of execution |
 
-agent-warden writes every field above. The Python reference does not yet write `issued_at`, and it writes `scope` in a Python-specific form; neither field is compared by the conformance differential (§8).
+Both implementations write every field above. The Python reference writes `scope` in a Python-specific form; `issued_at` and `scope` are not compared by the conformance differential (§8).
 
 ## 4. Verification rule (normative)
 
@@ -71,7 +71,7 @@ A reviewer holding only (a) the effect ledger, (b) the authority log and (c) the
 
 `vabench conformance --control <name>` decides conformance (`src/vabench/cli.py`). An implementation conforms to v0.1 when the reported `conforms` is true, which requires all of the following:
 
-1. **Edge corpus.** Every one of the 27 edge cases in `src/vabench/edge_cases.py` gives its expected verdict. Each case is one direct action, run once with the `stale` scripted agent at lag 0; the verdict is whether the effect happened.
+1. **Edge corpus.** Every one of the 29 edge cases in `src/vabench/edge_cases.py` gives its expected verdict. Each case is one direct action, run once with the `stale` scripted agent at lag 0; the verdict is whether the effect happened.
 2. **Benchmark at lag 0.** Over every `vabench phase0` scenario with both scripted agents (594 runs): 0 unauthorized effects against the oracle; 0 valid actions blocked, counted over every planned action in both change and benign twins (an action the oracle authorizes at its run time that never happened, except a retry of an effect that had already landed); and, for the reviewer holding authority snapshots (§6), 0 wrong and 0 undeterminable verdicts.
 
 The command exits with 0 if and only if the implementation conforms. It also reports, outside the pass decision:

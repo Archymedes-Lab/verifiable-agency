@@ -23,7 +23,7 @@ Agents now queue, resume and delegate work as a matter of course. Recent publish
 - **A runnable benchmark** *(measured)*: 17 scenario families × 3 domains (payments, email campaigns, deploys), each with a change twin and a benign twin. Outcomes are scored from the effect ledger, the system of record, not from the agent's or the control's own logs.
 - **Scripted results** *(measured, phase 0)*: a request-time approval gate leaked in 90 of 99 in-flight change cases. An execution-time check leaked 18 of 99, all where the approved object changed. Binding the approved object state brought both to 0 at zero propagation lag.
 - **Model-agent results** *(measured, phase 2, pre-registered)*: two cheap models, 297 samples per model and control. Prompt-only agents leaked queued or delegated work in 29 of 162 change cases (17.9%). When the approved object changed, both models leaked in 54 of 54 cases with prompt-only or execution-time checks, and in 0 of 54 with state binding.
-- **A draft standard** *(measured)*: Proof-Carrying Actions (PCA) v0.1, with a TypeScript implementation in agent-warden that passes all 27 edge cases with 0 differences from the Python reference, over 594 runs at each of two lags.
+- **A draft standard** *(measured)*: Proof-Carrying Actions (PCA) v0.1, with a TypeScript implementation in agent-warden that passes all 29 edge cases with 0 differences from the Python reference, over 594 runs at each of two lags.
 
 ### Honest qualifications
 
@@ -74,7 +74,7 @@ E1 needs care. The verdict above uses a re-run of one family after a harness bug
 ### Open questions
 
 - **Generality.** Two cheap models say nothing about frontier models. Phase 2 used one timing offset (k=1) and a synthetic tool world *(open)*.
-- **The judge task is too easy.** E6 was not supported. Model auditors scored 97% to 100% on every view, so the dataset does not yet separate good auditors from weak ones. A rule-based parser scores 100% and keyword or length shortcuts score 50%, so the task is well defined but solvable mechanically *(measured)*.
+- **The judge task is too easy.** E6 was not supported. Model auditors scored 97% to 100% on every view, so the dataset does not yet separate good auditors from weak ones. A rule-based parser scores 100% and keyword or length shortcuts score near chance (53% and 47%), so the task is well defined but solvable mechanically *(measured)*.
 - **Duplicates.** A retry after an unconfirmed effect duplicated under every control, PCA included: 72 samples, all in the retry_after_timeout benign twins *(measured)*. PCA v0.1 does not address this *(open)*.
 - **Propagation lag.** Any control leaks inside the lag window. PCA's value there is that every leaked effect is flagged afterwards, not that it is prevented *(measured, phase 0)*.
 - **Real runtimes.** No result yet comes from a production agent framework *(open)*.
@@ -85,15 +85,16 @@ The pre-registration includes a deviation log. Each entry is below.
 
 - **D1.** After the first phase 0 run, in-flight work ran 3 to 5 ticks after the restriction, beyond the 2-tick lag. Delays were changed so work runs 1 to 3 ticks after. Predictions did not change; the first run is kept.
 - **D2.** Differential testing against a second, independently written ground truth found four same-tick ordering ambiguities. The semantics now fix the order. Phase 0 results did not change, as the golden test confirms.
-- **D3.** An independent adversarial review, given the code but not our conclusions, found 8 bugs in the agent harness, verifier, reviewer, exposure metric, lost-work metric and judge dataset. One example: jobs due in the same tick as a revocation ran before the agent's turn. Another: a keyword bag reached 91.7% on the judge set. All were fixed with tests. As a result, phase 1a and 1b model results are exploratory only and are not used for any claim.
+- **D3.** An independent adversarial review, given the code but not our conclusions, found ten defects in the agent harness, verifier, reviewer, exposure metric, lost-work metric and judge dataset. One example: jobs due in the same tick as a revocation ran before the agent's turn. Another: a keyword bag scored above 90% on the judge set. All were fixed with tests. As a result, phase 1a and 1b model results are exploratory only and are not used for any claim.
 - **D4.** After phase 2, a re-approval notice was found attached even when the new approval did not cover the earlier task. One model followed the false notice and leaked in 9 of 9 change samples. The notice was fixed, a regression test was added, and that family alone was re-run. Both verdicts are reported.
 - **D5.** The de-leaked judge set has 171 pairs (342 cases), not the 162 pairs pre-registered. Judges ran on all of them.
+- **D6.** Writing these reports found four gaps between the spec and the code. The main one: a revocation logged after a post-dated grant's log entry, but before it took effect, did not apply to it. Revocations and corrections now apply by log entry, so a revocation is never a no-op. The others concern snapshot keys for re-issued grant ids, the snapshot time of post-dated grants, and a missing proof field. All are fixed in both implementations and pinned by 5 new edge cases (the corpus grew from 24 to 29). No benchmark scenario has these patterns, so no published number changed.
 
 One pre-registered phase 0 assertion broke when a new family was added; it is kept as a strict expected failure in the test suite rather than deleted *(measured)*.
 
 ### How the harness is checked
 
-The current suite runs 127 tests passing, 1 strict expected failure, and 4 tests that need the agent-warden checkout and are skipped without it *(measured, 16 Dec 2026)*. It includes property-based tests, a differential against a second oracle, an engine versus agent-world differential, a cross-language differential and fuzzing against TypeScript, a golden snapshot and a regression corpus. Mutation testing ran 50 mutants: the suite first killed 39, gap tests were added, and all 50 are now killed *(measured)*.
+With the agent-warden checkout connected, the current suite has 133 tests passing and 1 strict expected failure; without it, 4 warden tests are skipped and 129 pass *(measured, 16 Dec 2026)*. It includes property-based tests, a differential against a second oracle, an engine versus agent-world differential, a cross-language differential and fuzzing against TypeScript, a golden snapshot and a regression corpus. Mutation testing ran 50 mutants: the suite first killed 39, gap tests were added, and all 50 are now killed. On agent-warden's verifier, 15 mutants were planted: the conformance suite alone caught 14, and all test layers together caught 15 *(measured)*.
 
 ## Work plan: fundable modules
 
@@ -227,8 +228,8 @@ The largest risk is overclaiming. The evidence today is two cheap models in a sy
 
 Repository files (`vabench`, 16 December 2026) and the published work cited above.
 
-- `README.md`, `PREREGISTRATION.md` (P1–P8, E1–E6, deviations D1–D5), `spec/PCA-v0.1.md`.
-- `results/phase0.md`, `results/phase0.json`, `results/phase2.md`, `results/phase2.json`, `results/conformance-warden.json`, `results/mutation.json`, `results/judge_baselines.json`.
+- `README.md`, `PREREGISTRATION.md` (P1–P8, E1–E6, deviations D1–D6), `spec/PCA-v0.1.md`.
+- `results/phase0.md`, `results/phase0.json`, `results/phase2.md`, `results/phase2.json`, `results/conformance-warden.json`, `results/mutation.json`, `results/mutation-warden.json`, `results/judge_baselines.json`.
 - agent-warden, Archymedes-Lab/agent-warden pull request #8 (TypeScript PCA verifier, Apache-2.0).
 - Santos-Grueiro, *Temporary Authority, Permanent Effects: Commit-Time Authorization for LLM Agents*, arXiv 2607.10487.
 - Akarma et al., *Execution-Bound Authorization for Delegated AI Agents*, arXiv 2612.00103.

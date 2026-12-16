@@ -225,7 +225,7 @@ def p2_judge() -> str:
         "Phase 2 · 171 pairs (342 cases) per view",
         out,
         models,
-        note="Shortcut baselines (keyword bag, longer-text) score 50% on the de-leaked set; a rule-based "
+        note="Shortcut baselines (keyword bag, longer-text) score 47–53% on the de-leaked set; a rule-based "
         "parser scores 100%, so the task is well defined and mechanically solvable.",
     )
 

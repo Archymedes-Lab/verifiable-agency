@@ -1,7 +1,8 @@
 29/162|prompt-only in-flight change cases leaked (17.9%; 2 cheap models; 38/162 before the D4 fix)
 54/54 → 0/54|object-changed cases leaked: without state binding vs with it (phase 2)
-27 / 0|PCA edge cases passed by agent-warden / differences from the Python reference
+29 / 0|PCA edge cases passed by agent-warden / differences from the Python reference
 USD 122k|four modules over 12 months (proposal; main cost is researcher time)
 break:6
 break:7
 break:8
+break:5

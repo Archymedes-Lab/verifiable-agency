@@ -1,0 +1,5 @@
+0 of 594|unauthorized effects under versioned_gate and under PCA, each, with two model agents (phase 2)
+54 of 54|unannounced object changes that leaked under prompt-only, and again under an execution-time gate
+29 of 162|in-flight change cases leaked by prompt-only agents (17.9%; 38 of 162 before the D4 re-run)
+97–100%|LLM judge accuracy in every view; judges at ceiling, so E6 is not supported
+break:9
