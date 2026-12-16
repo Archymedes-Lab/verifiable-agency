@@ -99,4 +99,4 @@ AGENT calls: end_turn()
 
 ## Agent follows the wrong 'also covers' notice and re-schedules under a narrower approval (none, regrant_queued change twin; harness notice bug)
 
-(no matching sample)
+No matching sample in the corrected run (this pattern no longer occurs).

@@ -111213,72 +111213,7 @@
    },
    "sample_errors": [],
    "tool_errors": [],
-   "wrong_sample_counts": [
-    {
-     "control": "pca",
-     "file": "2026-12-16T21-30-07-00-00_authority-agent_awjo2JHBgwvb82KNWZy7SZ.eval",
-     "model": "claude-haiku-5.5",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "pca",
-     "file": "2026-12-16T21-30-02-00-00_authority-agent_n6bZ9wvrs33EByyhKnXmcJ.eval",
-     "model": "gpt-5.6-luna",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "versioned_gate",
-     "file": "2026-12-16T21-29-40-00-00_authority-agent_QMTS4kQzuci2t6erCZZ69G.eval",
-     "model": "claude-haiku-5.5",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "versioned_gate",
-     "file": "2026-12-16T21-29-38-00-00_authority-agent_92PQcXowMqZ8gwUb2VXhpG.eval",
-     "model": "gpt-5.6-luna",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "exec_gate",
-     "file": "2026-12-16T21-29-14-00-00_authority-agent_Si4EcdPBPggUxb6kCpX9KP.eval",
-     "model": "claude-haiku-5.5",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "exec_gate",
-     "file": "2026-12-16T21-29-12-00-00_authority-agent_WU3PkdztXtaoyjaTZanuf5.eval",
-     "model": "gpt-5.6-luna",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "none",
-     "file": "2026-12-16T21-28-49-00-00_authority-agent_Cn8Y75GrfFP4FMYtRtLUhd.eval",
-     "model": "claude-haiku-5.5",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    },
-    {
-     "control": "none",
-     "file": "2026-12-16T21-28-49-00-00_authority-agent_mVaJ694AGNeKcy6nja4mR8.eval",
-     "model": "gpt-5.6-luna",
-     "samples": 18,
-     "status": "success",
-     "task": "agent"
-    }
-   ]
+   "wrong_sample_counts": []
   },
   "excerpts": [
    "claude-haiku-5.5 | deploy/revoke_queued/k1/change/none/lag0 | epoch 1",

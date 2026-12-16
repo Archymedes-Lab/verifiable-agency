@@ -114,18 +114,16 @@ def p0_wrong() -> str:
 
 
 def conformance_mutants() -> str:
-    rows = [
-        ("Conformance suite, before edge cases", [Bar(5 / 12, "5/12")]),
-        ("Conformance suite, first 19 edge cases", [Bar(11 / 12, "11/12")]),
-        ("Unit + conformance + differential", [Bar(12 / 12, "12/12")]),
-    ]
+    m = _json("mutation-warden.json")
+    n = m["mutants"]
+    rows = [(r["name"], [Bar(r["killed"] / n, f"{r['killed']}/{n}")]) for r in m["rounds"]]
     return hbars(
         "Mutants of agent-warden's verifier that each layer catches",
-        "12 deliberate bugs in pca.ts",
+        f"{n} deliberate bugs in pca.ts",
         rows,
         ["Killed"],
-        note="The remaining survivor drops a defensive filter that the conformance harness never "
-        "exercises (it only sends events visible at t); warden's unit tests catch it.",
+        note="Conformance alone misses one mutant, which drops a defensive filter the harness never exercises (it only "
+        "sends events visible at t). " + m["note"],
     )
 
 

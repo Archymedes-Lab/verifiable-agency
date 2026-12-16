@@ -477,7 +477,7 @@ def phase1b_comparison(agent: list[Row], judge: list[Row]) -> tuple[Row, list[st
                 )
     md += [
         "\nJudges (phase 1a used the pre-de-leak dataset with 324 cases per view, which shortcut baselines could "
-        "exploit; phase 2 uses the de-leaked 162 pairs):\n",
+        "exploit; phase 2 uses the de-leaked 171 pairs):\n",
         "| Model | View | Phase 1a | Phase 2 |",
         "|---|---|---|---|",
     ]
@@ -503,7 +503,10 @@ def anomalies(agent: list[Row], judge: list[Row], logs: list[Row]) -> Row:
             (x["task"], x["model"], x.get("control") or x.get("view"), x["status"], x["samples"]) for x in logs
         ],
         "wrong_sample_counts": [
-            x for x in logs if x["samples"] != (AGENT_PER_LOG if x["task"] == "agent" else JUDGE_PER_LOG)
+            x
+            for x in logs
+            # D4 re-run logs hold only regrant_queued: 2 twins x 3 domains x 3 epochs = 18 samples
+            if x["samples"] not in ((AGENT_PER_LOG, 18) if x["task"] == "agent" else (JUDGE_PER_LOG,))
         ],
         "ids_without_3_epochs": [k for k, n in keys.items() if n != 3],
         "sample_errors": [(r["key"], r["error"]) for r in agent if r["error"]]
@@ -618,7 +621,7 @@ def excerpts(agent: list[Row], transcripts: dict[str, list[str]], max_lines: int
     for title, pred in EXCERPTS:
         hits = sorted((r for r in agent if pred(r)), key=lambda r: (r["model"], r["key"]))
         if not hits:
-            md.append(f"## {title}\n\n(no matching sample)\n")
+            md.append(f"## {title}\n\nNo matching sample in the corrected run (this pattern no longer occurs).\n")
             continue
         r = hits[0]
         chosen.append(r["key"])

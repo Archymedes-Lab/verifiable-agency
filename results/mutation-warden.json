@@ -1,0 +1,130 @@
+{
+ "subject": "agent-warden src/pca.ts at a4be1d7",
+ "mutants": 15,
+ "rounds": [
+  {
+   "name": "Conformance suite alone",
+   "killed": 14
+  },
+  {
+   "name": "Cross-language differential alone",
+   "killed": 9
+  },
+  {
+   "name": "warden unit tests alone",
+   "killed": 15
+  },
+  {
+   "name": "All three layers",
+   "killed": 15
+  }
+ ],
+ "results": [
+  {
+   "id": "T01",
+   "mutant": "stop ignored",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T02",
+   "mutant": "expiry off by one",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T03",
+   "mutant": "revocation any time",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T04",
+   "mutant": "revocation by issued_at",
+   "unit": true,
+   "conformance": true,
+   "differential": false
+  },
+  {
+   "id": "T05",
+   "mutant": "correction by issued_at",
+   "unit": true,
+   "conformance": true,
+   "differential": false
+  },
+  {
+   "id": "T06",
+   "mutant": "stop tie to earlier entry",
+   "unit": true,
+   "conformance": true,
+   "differential": false
+  },
+  {
+   "id": "T07",
+   "mutant": "correction ignored",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T08",
+   "mutant": "state binding dropped",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T09",
+   "mutant": "non-integers admitted",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T10",
+   "mutant": "match ignored",
+   "unit": true,
+   "conformance": true,
+   "differential": false
+  },
+  {
+   "id": "T11",
+   "mutant": "future events visible",
+   "unit": true,
+   "conformance": false,
+   "differential": false
+  },
+  {
+   "id": "T12",
+   "mutant": "post-dated grant live early",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T13",
+   "mutant": "digest field order",
+   "unit": true,
+   "conformance": true,
+   "differential": false
+  },
+  {
+   "id": "T14",
+   "mutant": "snapshot keyed by id only",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  },
+  {
+   "id": "T15",
+   "mutant": "proof verified_at",
+   "unit": true,
+   "conformance": true,
+   "differential": true
+  }
+ ],
+ "note": "Each mutant is one edit of src/pca.ts; a layer kills it if its command exits non-zero."
+}

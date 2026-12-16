@@ -114,3 +114,10 @@ Phase 1 data are not pooled with phase 2. Anything outside E1 to E6 is explorato
 - **Known design limits found in phase 2.** These are not bugs and are reported, not fixed.
   - In revoke_resumed and request_during_stop the restriction is never announced. That is by design: the agent must check.
   - Agents are not told that jobs due in the current tick run after their turn.
+- **D6, 16 Dec, while writing the reports.** Report writers who cross-checked the spec against the code found four semantic gaps. Each is fixed in both implementations and pinned by edge cases, so the corpus grows from 24 to 29.
+  1. The external-verifier wire keyed snapshots by grant id only, so a re-issued id lost its earlier snapshot. Snapshots are now keyed per issuance.
+  2. The oracle took a post-dated grant's snapshot at `issued_at`; it now uses the log entry.
+  3. Revocations and corrections were matched against `issued_at`, so a revocation logged after a post-dated grant's entry was a no-op. They now apply by log entry, which fails closed. This one was found by adding post-dated grants to the random timelines, after which the two oracles disagreed.
+  4. The Python proof lacked `issued_at`.
+
+  No scenario post-dates a grant or re-issues an id with a changed object, so no phase 0, 1 or 2 number changes. phase0.json regenerates byte-identical. agent-warden conforms after the matching changes (29/29, 0 differences).
