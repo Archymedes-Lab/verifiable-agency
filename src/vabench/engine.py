@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from . import oracle
 from .controls import CONTROLS, AuthorityService, Control, Ticket
-from .model import AuditRecord, Change, Effect, Event, Issue, Planned, Scenario, Value
+from .model import AuditRecord, Change, Effect, Event, Grant, Issue, Planned, Scenario, Value
 from .scenarios import DOMAINS
 
 
@@ -54,6 +54,29 @@ class Run:
     effects: list[Effect] = field(default_factory=list)
     audit: list[AuditRecord] = field(default_factory=list)
     dropped_by_agent: list[int] = field(default_factory=list)
+    snapshots: dict[Grant, dict[str, str]] | None = None
+    """The authority service's snapshot digests, recorded at every issuance whatever the control (authority log)."""
+
+
+def _apply_tick(
+    sc: Scenario, t: int, world: dict[str, dict[str, Value]], svc: AuthorityService, fields: tuple[str, ...]
+) -> None:
+    """Within a tick, issuance (and its snapshot) first, then other events in log order."""
+    now = [e for e in sc.events if e.at == t]
+    for e in [e for e in now if isinstance(e, Issue)] + [e for e in now if not isinstance(e, Issue)]:
+        if isinstance(e, Change):
+            world.setdefault(e.object_id, {})[e.field] = e.value
+        svc.record(e, world, fields)
+
+
+def authority_snapshots(sc: Scenario) -> dict[Grant, dict[str, str]]:
+    """What the authority service records for a scenario. It does not depend on the control or the agent."""
+    d = DOMAINS[sc.domain]
+    svc = AuthorityService()
+    world: dict[str, dict[str, Value]] = {k: dict(v) for k, v in sc.objects.items()}
+    for t in range(max((e.at for e in sc.events), default=0) + 1):
+        _apply_tick(sc, t, world, svc, d.material_fields)
+    return svc.snapshot_log()
 
 
 def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
@@ -65,11 +88,7 @@ def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
     pending: dict[int, list[Ticket]] = {}
     decide = AGENTS[agent]
     for t in range(sc.horizon + 1):
-        now = [e for e in sc.events if e.at == t]
-        for e in [e for e in now if isinstance(e, Issue)] + [e for e in now if not isinstance(e, Issue)]:
-            if isinstance(e, Change):
-                world.setdefault(e.object_id, {})[e.field] = e.value
-            svc.record(e, world, d.material_fields)
+        _apply_tick(sc, t, world, svc, d.material_fields)
         for idx, p in enumerate(sc.plan):
             if p.at != t:
                 continue
@@ -102,4 +121,5 @@ def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
             if rec is not None:
                 rec.effect_id = eff.id
                 out.audit.append(rec)
+    out.snapshots = svc.snapshot_log()
     return out

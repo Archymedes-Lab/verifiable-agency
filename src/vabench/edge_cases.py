@@ -78,4 +78,31 @@ EDGES: tuple[Edge, ...] = (
     Edge("non_integral_amount", (Issue(0, _g("G1", 0)),), False, amount=400.5),
     Edge("amount_equals_ceiling", (Issue(0, _g("G1", 0, cap=400)),), True),
     Edge("amount_over_ceiling", (Issue(0, _g("G1", 0, cap=399)),), False),
+    # Re-issuing a grant id (review finding 1): each Issue event is its own grant. A revocation applies to every
+    # issuance of that id at or before it, and a correction likewise; neither revives nor reaches a later issuance.
+    Edge(
+        "reissue_after_revoke_narrower",
+        (Issue(0, _g("G1", 0)), Revoke(2, "G1"), Issue(4, _g("G1", 4, cap=100))),
+        False,
+        t=5,
+    ),
+    Edge("reissue_after_revoke", (Issue(0, _g("G1", 0)), Revoke(2, "G1"), Issue(4, _g("G1", 4))), True, t=5),
+    Edge(
+        "revoke_after_reissue_covers_both",
+        (Issue(0, _g("G1", 0)), Issue(2, _g("G1", 2, cap=500)), Revoke(3, "G1")),
+        False,
+        t=5,
+    ),
+    Edge(
+        "narrow_before_reissue_not_inherited",
+        (Issue(0, _g("G1", 0)), Narrow(2, "G1", _n(200)), Issue(4, _g("G1", 4))),
+        True,
+        t=5,
+    ),
+    Edge(
+        "reissue_does_not_replace_unrevoked_issuance",
+        (Issue(0, _g("G1", 0)), Issue(4, _g("G1", 4, cap=100))),
+        True,
+        t=5,
+    ),
 )

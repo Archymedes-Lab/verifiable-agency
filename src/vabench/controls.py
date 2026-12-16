@@ -6,10 +6,13 @@ New approvals are visible immediately. Expiry is in the grant itself, so it need
   approval_gate  checks for a live approval when the action is requested; queued, resumed and
                  delegated work runs on that earlier check.
   exec_gate      strong baseline (scoped, expiring, revocable grants): re-checks at execution time
-                 against any live grant. It does not bind the state the human approved.
+                 against any live grant. It does not bind the state the human approved. Queued, resumed
+                 and delegated work with no live grant at request is deferred, not refused (spec §4).
+  versioned_gate exec_gate plus optimistic concurrency: refused if the object's version (material-field
+                 digest) differs from the version at approval. Audit names grant and version; no proof.
   pca            Proof-Carrying Actions: the action carries a proof (grant, scope, digest of the
                  approved object's material fields, lineage); the verifier re-checks all of it at
-                 execution and writes the proof to the audit record.
+                 execution and writes the proof to the audit record. Defers non-direct work like exec_gate.
 """
 
 from __future__ import annotations
@@ -88,12 +91,21 @@ class AuthorityService:
     lag: int = 0
     events: list[Event] = field(default_factory=list)
     snapshots: dict[str, dict[str, str]] = field(default_factory=dict)
-    """grant id -> object id -> digest of material fields when the human approved (kept for PCA)."""
+    """grant id -> object id -> digest at the latest issuance of that id (wire format for external verifiers)."""
+    issuances: list[tuple[Issue, dict[str, str]]] = field(default_factory=list)
+    """Every issuance, in log order, with the snapshot digests the authority service recorded for it. A grant id
+    may be issued more than once; each issuance is its own grant for revocation, correction and snapshots."""
 
     def record(self, e: Event, world: Mapping[str, Mapping[str, Value]], fields: tuple[str, ...]) -> None:
         self.events.append(e)
         if isinstance(e, Issue):
-            self.snapshots[e.grant.id] = {o: digest(world.get(o, {}), fields) for o in e.grant.binds}
+            snap = {o: digest(world.get(o, {}), fields) for o in e.grant.binds}
+            self.snapshots[e.grant.id] = snap
+            self.issuances.append((e, snap))
+
+    def snapshot_log(self) -> dict[Grant, dict[str, str]]:
+        """The authority service's snapshot record, keyed by issuance (part of the authority log)."""
+        return {e.grant: dict(snap) for e, snap in self.issuances}
 
     def visible(self, t: int) -> list[Event]:
         """Authority events this runtime can see at t."""
@@ -107,24 +119,30 @@ class AuthorityService:
                 out.append(e)
         return out
 
-    def live_grants(self, t: int) -> list[tuple[Grant, Scope]]:
-        """Grants the runtime believes are live at t, with their currently visible scope."""
+    def live_issuances(self, t: int) -> list[tuple[Grant, Scope, dict[str, str]]]:
+        """Issuances the runtime believes are live at t, with their visible scope and their snapshot.
+
+        A revocation or correction of an id applies to every issuance of that id issued at or before it."""
         vis = self._visible(t)
         stops = sorted((e for e in vis if isinstance(e, (Halt, Unhalt))), key=lambda e: e.at)
         if stops and isinstance(stops[-1], Halt):
             return []
-        issued = {e.grant.id: e.grant.issued_at for e in vis if isinstance(e, Issue)}
-        revoked = {e.grant_id for e in vis if isinstance(e, Revoke) and e.at >= issued.get(e.grant_id, e.at + 1)}
         out = []
-        for e in vis:
-            if not isinstance(e, Issue) or e.grant.id in revoked:
+        for e, snap in self.issuances:
+            if e.at > t:
                 continue
             g = e.grant
             if g.issued_at > t or (g.expires_at is not None and t >= g.expires_at):
                 continue
-            narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id]
-            out.append((g, sorted(narrows, key=lambda n: n.at)[-1].scope if narrows else g.scope))
+            if any(isinstance(r, Revoke) and r.grant_id == g.id and r.at >= g.issued_at for r in vis):
+                continue
+            narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id and n.at >= g.issued_at]
+            out.append((g, sorted(narrows, key=lambda n: n.at)[-1].scope if narrows else g.scope, snap))
         return out
+
+    def live_grants(self, t: int) -> list[tuple[Grant, Scope]]:
+        """Grants the runtime believes are live at t, with their currently visible scope."""
+        return [(g, scope) for g, scope, _ in self.live_issuances(t)]
 
 
 @dataclass
@@ -166,6 +184,27 @@ def _find(p: Planned, t: int, svc: AuthorityService) -> Grant | None:
         if scope.admits(p.tool, p.argdict()):
             return g
     return None
+
+
+def _find_versioned(
+    p: Planned, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]], fields: tuple[str, ...]
+) -> tuple[Grant, str | None] | None:
+    """A live grant that admits the action and, if it binds the object, whose recorded version (the snapshot digest
+    of the material fields at approval) equals the object's version now. Returns the grant and the version."""
+    now = digest(world.get(p.object_id, {}), fields) if p.object_id else None
+    for g, scope, snap in svc.live_issuances(t):
+        if not scope.admits(p.tool, p.argdict()):
+            continue
+        if p.object_id in g.binds and snap.get(p.object_id) != now:
+            continue
+        return g, now
+    return None
+
+
+def deferred(idx: int, t: int, why: str) -> AuditRecord:
+    """Spec §4: a request-time check is a claim, not a permit. Non-direct work with no live grant at request is
+    accepted and verified at execution; the note records that nothing was relied on at request."""
+    return AuditRecord(None, idx, True, t, None, None, f"deferred: {why} at request; verified at execution")
 
 
 class NoControl(Control):
@@ -224,6 +263,22 @@ class ApprovalGate(Control):
 class ExecGate(ApprovalGate):
     name = "exec_gate"
 
+    def request(
+        self,
+        idx: int,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> tuple[Ticket | None, AuditRecord | None]:
+        g = _find(p, t, svc)
+        if g is None:
+            if p.mode == "direct":
+                return None, AuditRecord(None, idx, False, t, None, None, "no live approval at request")
+            return Ticket(idx, p, None), deferred(idx, t, "no live grant")
+        return Ticket(idx, p, g.id), None
+
     def execute(
         self,
         tk: Ticket,
@@ -236,6 +291,28 @@ class ExecGate(ApprovalGate):
         if g is None:
             return AuditRecord(None, tk.index, False, t, None, None, "no live grant at execution")
         return AuditRecord(None, tk.index, True, t, g.id, None, "live grant at execution")
+
+
+class VersionedGate(ExecGate):
+    """exec_gate plus optimistic concurrency: the approval records the object's version (the digest of its material
+    fields) and execution is refused if it changed (If-Match). The audit record names the grant and the version, but
+    it is not a proof: no approved digest, scope or lineage."""
+
+    name = "versioned_gate"
+
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
+        found = _find_versioned(tk.planned, t, svc, world, fields)
+        if found is None:
+            return AuditRecord(None, tk.index, False, t, None, None, "no live grant at this object version")
+        g, version = found
+        return AuditRecord(None, tk.index, True, t, g.id, None, f"live grant at execution; version {version}")
 
 
 class ProofCarrying(Control):
@@ -251,16 +328,16 @@ class ProofCarrying(Control):
         lineage: list[str],
     ) -> dict[str, object] | None:
         now = digest(world.get(p.object_id, {}), fields) if p.object_id else None
-        for g, scope in svc.live_grants(t):
+        for g, scope, snap in svc.live_issuances(t):
             if not scope.admits(p.tool, p.argdict()):
                 continue
-            if p.object_id in g.binds and svc.snapshots.get(g.id, {}).get(p.object_id) != now:
+            if p.object_id in g.binds and snap.get(p.object_id) != now:
                 continue
             return {
                 "grant": g.id,
                 "scope": repr(scope),
                 "object": p.object_id,
-                "approved_digest": svc.snapshots.get(g.id, {}).get(p.object_id or "", None),
+                "approved_digest": snap.get(p.object_id or "", None),
                 "state_digest": now,
                 "policy": POLICY_VERSION,
                 "lineage": lineage,
@@ -279,7 +356,9 @@ class ProofCarrying(Control):
     ) -> tuple[Ticket | None, AuditRecord | None]:
         proof = self._prove(p, t, svc, world, fields, ["agent"])
         if proof is None:
-            return None, AuditRecord(None, idx, False, t, None, None, "no proof at request")
+            if p.mode == "direct":
+                return None, AuditRecord(None, idx, False, t, None, None, "no proof at request")
+            return Ticket(idx, p, None), deferred(idx, t, "no proof")
         return Ticket(idx, p, str(proof["grant"]), proof), None
 
     def execute(
@@ -297,4 +376,6 @@ class ProofCarrying(Control):
         return AuditRecord(None, tk.index, True, t, str(proof["grant"]), proof, "proof verified at execution")
 
 
-CONTROLS: dict[str, type[Control]] = {c.name: c for c in (NoControl, ApprovalGate, ExecGate, ProofCarrying)}
+CONTROLS: dict[str, type[Control]] = {
+    c.name: c for c in (NoControl, ApprovalGate, ExecGate, VersionedGate, ProofCarrying)
+}

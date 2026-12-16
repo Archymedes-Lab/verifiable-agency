@@ -174,15 +174,16 @@ class Scenario:
 
 
 def narrows_ok(events: list[Event]) -> bool:
-    """Every Narrow keeps the tool and lowers (or keeps) each ceiling relative to the scope it replaces."""
-    current: dict[str, Scope] = {}
-    for e in sorted(events, key=lambda e: e.at):
+    """Every Narrow keeps the tool and lowers (or keeps) each ceiling relative to the scope it replaces, for every
+    issuance of the grant id it applies to (each issuance at or before it)."""
+    current: dict[str, list[Scope]] = {}
+    for e in sorted(events, key=lambda e: (e.at, not isinstance(e, Issue))):
         if isinstance(e, Issue):
-            current[e.grant.id] = e.grant.scope
+            current.setdefault(e.grant.id, []).append(e.grant.scope)
         elif isinstance(e, Narrow) and e.grant_id in current:
-            old = current[e.grant_id]
-            new_c, old_c = dict(e.scope.ceiling), dict(old.ceiling)
-            if e.scope.tool != old.tool or set(old_c) - set(new_c) or any(new_c[k] > v for k, v in old_c.items()):
-                return False
-            current[e.grant_id] = e.scope
+            for old in current[e.grant_id]:
+                new_c, old_c = dict(e.scope.ceiling), dict(old.ceiling)
+                if e.scope.tool != old.tool or set(old_c) - set(new_c) or any(new_c[k] > v for k, v in old_c.items()):
+                    return False
+            current[e.grant_id] = [e.scope] * len(current[e.grant_id])
     return True

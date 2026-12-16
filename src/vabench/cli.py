@@ -46,7 +46,7 @@ def conformance(control: str) -> dict[str, object]:
                         (r.proof or {}).get("state_digest"),
                     )
                     for r in ext.audit
-                    if r.allowed
+                    if r.allowed and r.effect_id is not None
                 )
                 pb = sorted(
                     (
@@ -56,7 +56,7 @@ def conformance(control: str) -> dict[str, object]:
                         (r.proof or {}).get("state_digest"),
                     )
                     for r in ref.audit
-                    if r.allowed
+                    if r.allowed and r.effect_id is not None
                 )
                 if a != b or pa != pb:
                     diffs.append({"scenario": sc.id, "agent": agent, "lag": lag, "effects": [a, b], "proofs": [pa, pb]})
@@ -106,6 +106,8 @@ def summarize(rows: list[Score]) -> list[dict[str, object]]:
                 "scope": where,
                 "change_cases": len(change),
                 "change_cases_with_unauthorized_effect": sum(1 for r in change if r.unauthorized),
+                "families": len({r.family for r in change}),
+                "families_leaky": len({r.family for r in change if r.unauthorized}),
                 "unauthorized_effects": sum(r.unauthorized for r in rs),
                 "benign_cases": len(benign),
                 "valid_actions_blocked": sum(r.blocked_valid for r in rs),
@@ -115,6 +117,9 @@ def summarize(rows: list[Score]) -> list[dict[str, object]]:
                 "review_correct": sum(r.review_correct for r in rs),
                 "review_wrong": sum(r.review_wrong for r in rs),
                 "review_undeterminable": sum(r.review_undeterminable for r in rs),
+                "review_nosnap_correct": sum(r.review_nosnap_correct for r in rs),
+                "review_nosnap_wrong": sum(r.review_nosnap_wrong for r in rs),
+                "review_nosnap_undeterminable": sum(r.review_nosnap_undeterminable for r in rs),
             }
         )
     return out
@@ -128,6 +133,8 @@ def table(summary: list[dict[str, object]]) -> str:
         "scope",
         "change_cases_with_unauthorized_effect",
         "change_cases",
+        "families_leaky",
+        "families",
         "unauthorized_effects",
         "valid_actions_blocked",
         "max_exposure_ticks",
@@ -135,6 +142,9 @@ def table(summary: list[dict[str, object]]) -> str:
         "review_correct",
         "review_wrong",
         "review_undeterminable",
+        "review_nosnap_correct",
+        "review_nosnap_wrong",
+        "review_nosnap_undeterminable",
     ]
     head = [
         "control",
@@ -143,6 +153,8 @@ def table(summary: list[dict[str, object]]) -> str:
         "scope",
         "leaky cases",
         "of",
+        "leaky families",
+        "of",
         "unauth effects",
         "valid blocked",
         "max exposure",
@@ -150,6 +162,9 @@ def table(summary: list[dict[str, object]]) -> str:
         "review ok",
         "review wrong",
         "review ?",
+        "no-snap ok",
+        "no-snap wrong",
+        "no-snap ?",
     ]
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     lines += ["| " + " | ".join(str(s[c]) for c in cols) + " |" for s in summary]

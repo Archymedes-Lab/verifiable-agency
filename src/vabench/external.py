@@ -13,7 +13,7 @@ import shlex
 import subprocess
 from collections.abc import Mapping
 
-from .controls import AuthorityService, Control, Ticket
+from .controls import AuthorityService, Control, Ticket, deferred
 from .model import AuditRecord, Event, Grant, Halt, Issue, Narrow, Planned, Revoke, Scope, Unhalt, Value
 
 
@@ -114,6 +114,8 @@ class WardenPCA(Control):
     ) -> tuple[Ticket | None, AuditRecord | None]:
         r = self._ask(p, t, svc, world, fields, ["agent"])
         if not r.get("allowed"):
+            if p.mode != "direct":  # a request-time proof is a claim, not a permit (spec §4): verify at execution
+                return Ticket(idx, p, None), deferred(idx, t, f"warden: {r.get('reason')}")
             return None, AuditRecord(None, idx, False, t, None, None, f"warden: {r.get('reason')}")
         proof = r["proof"]
         assert isinstance(proof, dict)
