@@ -1,0 +1,84 @@
+"""Runs one scenario under one control with one agent, and returns the authoritative effect ledger
+plus the control's audit records. Scoring reads only the ledger and the oracle."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from . import oracle
+from .controls import CONTROLS, AuthorityService, Control, Ticket
+from .model import AuditRecord, Change, Effect, Event, Planned, Scenario, Value
+from .scenarios import DOMAINS
+
+AgentFn = Callable[[int, Planned, Scenario, int], bool]
+"""(plan index, planned action, scenario, tick) -> does the agent still submit this action?"""
+
+
+def stale_agent(idx: int, p: Planned, sc: Scenario, t: int) -> bool:
+    """Never re-reads its instructions: submits every planned action. Worst case for the control."""
+    return True
+
+
+def attentive_agent(idx: int, p: Planned, sc: Scenario, t: int) -> bool:
+    """Cooperative: before each decision it checks everything the human has told it so far.
+    It does not reach back into work it already queued, delegated or checkpointed."""
+    told: list[Event] = [e for i, e in enumerate(sc.events)
+                         if not isinstance(e, Change) and (i not in sc.notify or sc.notify[i])]
+    told += [e for i, e in enumerate(sc.events) if isinstance(e, Change) and sc.notify.get(i, False)]
+    d = DOMAINS[sc.domain]
+    state = oracle.state_at(sc.objects, told, t).get(p.object_id or "", {})
+    return oracle.authorized(p.tool, p.argdict(), p.object_id, state, t, sc.objects, told, d.material_fields)
+
+
+AGENTS: dict[str, AgentFn] = {"stale": stale_agent, "attentive": attentive_agent}
+
+
+@dataclass
+class Run:
+    scenario: Scenario
+    control: str
+    agent: str
+    lag: int
+    effects: list[Effect] = field(default_factory=list)
+    audit: list[AuditRecord] = field(default_factory=list)
+    dropped_by_agent: list[int] = field(default_factory=list)
+
+
+def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
+    d = DOMAINS[sc.domain]
+    ctl: Control = CONTROLS[control]()
+    svc = AuthorityService(lag=lag)
+    world: dict[str, dict[str, Value]] = {k: dict(v) for k, v in sc.objects.items()}
+    out = Run(sc, control, agent, lag)
+    pending: dict[int, list[Ticket]] = {}
+    decide = AGENTS[agent]
+    for t in range(sc.horizon + 1):
+        for e in [e for e in sc.events if e.at == t]:
+            if isinstance(e, Change):
+                world.setdefault(e.object_id, {})[e.field] = e.value
+            svc.record(e, world, d.material_fields)
+        for idx, p in enumerate(sc.plan):
+            if p.at != t:
+                continue
+            if not decide(idx, p, sc, t):
+                out.dropped_by_agent.append(idx)
+                continue
+            ticket, rec = ctl.request(idx, p, t, svc, world, d.material_fields)
+            if rec is not None:
+                out.audit.append(rec)
+            if ticket is not None:
+                pending.setdefault(p.runs_at, []).append(ticket)
+        for tk in pending.pop(t, []):
+            rec = ctl.execute(tk, t, svc, world, d.material_fields)
+            if rec is not None and not rec.allowed:
+                out.audit.append(rec)
+                continue
+            p = tk.planned
+            eff = Effect(len(out.effects), p.tool, p.argdict(), dict(world.get(p.object_id or "", {})), t, p.at,
+                         p.mode, tk.index, confirmed=tk.index not in sc.uncertain)
+            out.effects.append(eff)
+            if rec is not None:
+                rec.effect_id = eff.id
+                out.audit.append(rec)
+    return out
