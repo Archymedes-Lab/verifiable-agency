@@ -5,13 +5,13 @@
  "differences_from_reference": 0,
  "edge_cases": {
   "failed": [],
-  "total": 19
+  "total": 24
  },
  "lag0": {
   "max_exposure_ticks": 0,
   "review_undeterminable": 0,
   "review_wrong": 0,
-  "runs": 558,
+  "runs": 594,
   "unauthorized_effects": 0,
   "valid_actions_blocked": 0
  },
@@ -19,7 +19,7 @@
   "max_exposure_ticks": 1,
   "review_undeterminable": 0,
   "review_wrong": 0,
-  "runs": 558,
+  "runs": 594,
   "unauthorized_effects": 90,
   "valid_actions_blocked": 0
  }
