@@ -36,31 +36,40 @@ figure.chart figcaption { font-size:8.2pt; line-height:1.45; color:var(--muted);
 .labels { display:none }
 """
 
-LABELS = ('Labels: <span class="tag fact">measured</span> observed in a run in this repository · '
-          '<span class="tag est">pre-registered</span> stated before the run · '
-          '<span class="tag orion">Orion</span> an Orion/cdm decision · '
-          '<span class="tag todo">open</span> not yet done or not yet verified.')
+LABELS = (
+    'Labels: <span class="tag fact">measured</span> observed in a run in this repository · '
+    '<span class="tag est">pre-registered</span> stated before the run · '
+    '<span class="tag orion">Orion</span> an Orion/cdm decision · '
+    '<span class="tag todo">open</span> not yet done or not yet verified.'
+)
 
 REPORTS = {
     # name: (pdf file, eyebrow, h1, lede, page-break sections, kpis)
     "research-report": (
-        "Archymedes-Verifiable-Agency-Research-Report-2026-12.pdf", "ARCHYMEDES SAFETY · RESEARCH REPORT · DECEMBER 2026",
-        "Verifiable Agency", "Does a human's changed or withdrawn approval still control what an AI agent actually does?",
+        "Archymedes-Verifiable-Agency-Research-Report-2026-12.pdf",
+        "ARCHYMEDES SAFETY · RESEARCH REPORT · DECEMBER 2026",
+        "Verifiable Agency",
+        "Does a human's changed or withdrawn approval still control what an AI agent actually does?",
     ),
     "pca-spec": (
-        "Archymedes-Proof-Carrying-Actions-v0.1-2026-12.pdf", "ARCHYMEDES SAFETY · SPECIFICATION · WORKING DRAFT",
-        "Proof-Carrying Actions v0.1", "A verification rule, proof record and conformance suite for agent actions whose "
+        "Archymedes-Proof-Carrying-Actions-v0.1-2026-12.pdf",
+        "ARCHYMEDES SAFETY · SPECIFICATION · WORKING DRAFT",
+        "Proof-Carrying Actions v0.1",
+        "A verification rule, proof record and conformance suite for agent actions whose "
         "authority can change between request and effect.",
     ),
     "verification-dossier": (
-        "Archymedes-Verifiable-Agency-Verification-Dossier-2026-12.pdf", "ARCHYMEDES SAFETY · METHODS AND VERIFICATION",
-        "How the benchmark was checked", "Pre-registration, two ground truths, two execution paths, a second-language "
+        "Archymedes-Verifiable-Agency-Verification-Dossier-2026-12.pdf",
+        "ARCHYMEDES SAFETY · METHODS AND VERIFICATION",
+        "How the benchmark was checked",
+        "Pre-registration, two ground truths, two execution paths, a second-language "
         "verifier, mutation testing, and every bug the checks found.",
     ),
     "funding-brief": (
-        "Archymedes-Verifiable-Agency-Funding-Brief-2026-12.pdf", "ARCHYMEDES SAFETY · FUNDING BRIEF",
-        "Funding the Verifiable Agency programme", "What the evidence supports, what remains open, and which verified "
-        "funding routes fit each next step.",
+        "Archymedes-Verifiable-Agency-Funding-Brief-2026-12.pdf",
+        "ARCHYMEDES SAFETY · FUNDING BRIEF",
+        "Funding the Verifiable Agency programme",
+        "What the evidence supports, what remains open, and which verified funding routes fit each next step.",
     ),
 }
 
@@ -90,8 +99,16 @@ def build(name: str) -> Path:
     out.write_text(text)
     target = HERE / "pdf" / pdf
     target.parent.mkdir(exist_ok=True)
-    subprocess.run(["node", str(GTM / "scripts" / "render-orion-pdf.cjs"), str(out), str(target),  # noqa: S607
-                    "ARCHYMEDES · VERIFIABLE AGENCY · DECEMBER 2026"], check=True)
+    subprocess.run(
+        [
+            "node",
+            str(GTM / "scripts" / "render-orion-pdf.cjs"),
+            str(out),
+            str(target),  # noqa: S607
+            "ARCHYMEDES · VERIFIABLE AGENCY · DECEMBER 2026",
+        ],
+        check=True,
+    )
     print(f"{target} ({n} figures)")
     return target
 

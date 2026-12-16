@@ -22,20 +22,19 @@ MANY = settings(max_examples=600, deadline=None, derandomize=True)
 
 
 def _key(r):  # type: ignore[no-untyped-def]
-    return (
-        sorted((e.plan_index, e.executed_at) for e in r.effects),
-        sorted(
-            (
-                a.planned_index,
-                a.allowed,
-                (a.proof or {}).get("grant"),
-                (a.proof or {}).get("approved_digest"),
-                (a.proof or {}).get("state_digest"),
-                (a.proof or {}).get("verified_at"),
-            )
-            for a in r.audit
-        ),
-    )
+    audit = [
+        (
+            a.planned_index,
+            a.allowed,
+            (a.proof or {}).get("grant"),
+            (a.proof or {}).get("approved_digest"),
+            (a.proof or {}).get("state_digest"),
+            (a.proof or {}).get("verified_at"),
+        )
+        for a in r.audit
+    ]
+    # deferral notes carry no grant (None), so order by repr
+    return sorted((e.plan_index, e.executed_at) for e in r.effects), sorted(audit, key=repr)
 
 
 @MANY
