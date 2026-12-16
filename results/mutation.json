@@ -1,0 +1,417 @@
+{
+  "tool": "scripts/mutate.py",
+  "command": "uv run pytest -q -x -p no:cacheprovider",
+  "caveat": "The first full run had VABENCH_WARDEN set. /home/chris/agent-warden-pca/src/pca.ts changed at 22:13 during that run and 3 tests in tests/test_warden.py have failed since, so kills recorded after that point (M05 onward) were unreliable. Those mutants, and all after-fix re-runs, were run with VABENCH_WARDEN unset (warden tests skipped). scripts/mutate.py now refuses to start on a red baseline and re-checks the unmutated suite at the end.",
+  "mutants": [
+    {
+      "id": "C01",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: a revocation applies to every issuance of the id (re-issued grant fix undone)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C02",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: same-tick revoke no longer kills the issuance (>= -> >)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C03",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: a narrow before a re-issue still applies to it",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C04",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: earliest narrow wins instead of latest",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C05",
+      "file": "src/vabench/controls.py",
+      "description": "lag visibility: an unhalt is delayed like a restriction",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C06",
+      "file": "src/vabench/controls.py",
+      "description": "lag visibility: events visible one tick late (<= -> <)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C07",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: grant still live at its expiry tick",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C08",
+      "file": "src/vabench/controls.py",
+      "description": "live_issuances: first stop/unhalt decides instead of the latest",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C09",
+      "file": "src/vabench/controls.py",
+      "description": "exec_gate: refuses non-direct work at request instead of deferring it",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C10",
+      "file": "src/vabench/controls.py",
+      "description": "approval_gate: defers non-direct work instead of refusing it",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C11",
+      "file": "src/vabench/controls.py",
+      "description": "pca: refuses queued/delegated work at request (defers only resumed)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C12",
+      "file": "src/vabench/controls.py",
+      "description": "versioned_gate: version check dropped",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C13",
+      "file": "src/vabench/controls.py",
+      "description": "pca _prove: digest check dropped",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C14",
+      "file": "src/vabench/controls.py",
+      "description": "pca _prove: approved_digest is the current state, not the authority snapshot",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: for a grant binding no object the proof claimed an approved digest (current state) for state never approved; the reviewer ignores it for unbound grants. Killed by tests/test_mutation_gaps.py::test_pca_proof_has_no_approved_digest_for_an_unbound_grant. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "C15",
+      "file": "src/vabench/controls.py",
+      "description": "pca _prove: verified_at off by one",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C16",
+      "file": "src/vabench/controls.py",
+      "description": "digest: last material field ignored",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C17",
+      "file": "src/vabench/controls.py",
+      "description": "es_number: small-number threshold off by one (1e-7 written as 0.0000001)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C18",
+      "file": "src/vabench/controls.py",
+      "description": "es_number: large-integer threshold off by one",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C19",
+      "file": "src/vabench/controls.py",
+      "description": "canonical_json: keys not sorted",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C20",
+      "file": "src/vabench/controls.py",
+      "description": "AuthorityService.record: re-issue of an id is not a new issuance",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "C21",
+      "file": "src/vabench/controls.py",
+      "description": "pca execute: lineage drops the hand-off mode",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: proof lineage was never asserted. Killed by tests/test_mutation_gaps.py::test_pca_proof_lineage_names_the_hand_off. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "O01",
+      "file": "src/vabench/oracle.py",
+      "description": "grant_live: revocation before a re-issue kills the re-issue",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O02",
+      "file": "src/vabench/oracle.py",
+      "description": "grant_live: same-tick revoke ignored",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O03",
+      "file": "src/vabench/oracle.py",
+      "description": "grant_live: live at the expiry tick",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O04",
+      "file": "src/vabench/oracle.py",
+      "description": "scope_at: narrows before the issuance apply",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O05",
+      "file": "src/vabench/oracle.py",
+      "description": "scope_at: same-tick tie goes to the earlier narrow in the log",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O06",
+      "file": "src/vabench/oracle.py",
+      "description": "covering_grant: snapshot includes same-tick changes",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "O07",
+      "file": "src/vabench/oracle.py",
+      "description": "halted_at: same-tick halt/unhalt tie goes to the first",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "M01",
+      "file": "src/vabench/metrics.py",
+      "description": "exposure: tests tick `first` instead of `first - 1` (off by one)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "M02",
+      "file": "src/vabench/metrics.py",
+      "description": "exposure: never counts back to tick 0",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: no case had an action never authorized since tick 0 (spec: exposure counts from 0). Killed by tests/test_mutation_gaps.py::test_exposure_of_never_authorized_action_counts_from_tick_zero. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "M03",
+      "file": "src/vabench/metrics.py",
+      "description": "blocked_valid: suppressed retry counted as blocked",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN set]"
+    },
+    {
+      "id": "M04",
+      "file": "src/vabench/metrics.py",
+      "description": "landed_before: argument match dropped",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: no earlier same-tool effect with other arguments. Killed by tests/test_mutation_gaps.py::test_blocked_valid_counts_a_different_action_with_the_same_tool. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "M05",
+      "file": "src/vabench/metrics.py",
+      "description": "landed_before: same-tick landing not a retry",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: no retry suppressed in the same tick the first try landed. Killed by tests/test_mutation_gaps.py::test_same_tick_retry_of_a_landed_effect_is_not_blocked_valid. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "M06",
+      "file": "src/vabench/cli.py",
+      "description": "families_leaky: counts benign twins too",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap (not equivalent): scripted benign twins never leak, but a model agent can (e.g. schedules past expiry). Killed by tests/test_mutation_gaps.py::test_families_leaky_counts_change_twins_only. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "R01",
+      "file": "src/vabench/reviewer.py",
+      "description": "reviewer: proof's approved_digest taken at its word even with authority snapshots",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "R02",
+      "file": "src/vabench/reviewer.py",
+      "description": "reviewer: approved_digest not compared with the ledger",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: proof with a wrong approved_digest passed when the authority snapshot matched (and always in nosnap mode). Killed by tests/test_mutation_gaps.py::test_reviewer_rejects_proof_whose_approved_digest_is_not_the_state_acted_on. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "R03",
+      "file": "src/vabench/reviewer.py",
+      "description": "reviewer nosnap: bound effects without a proof judged unauthorized instead of undeterminable",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "R04",
+      "file": "src/vabench/reviewer.py",
+      "description": "reviewer: proof's verified_at not checked",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: verified_at never tampered in tests. Killed by tests/test_mutation_gaps.py::test_reviewer_rejects_proof_verified_at_another_tick. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "R05",
+      "file": "src/vabench/reviewer.py",
+      "description": "reviewer: ignores the audit record's named grant",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I01",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "submit: mode refusal dropped (any tool can submit any mode)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I02",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "submit: pending job does not block resubmission",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I03",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "submit: a task once blocked by the control can never be resubmitted",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: resubmission after a control refusal never tested. Killed by tests/test_mutation_gaps.py::test_task_blocked_by_control_can_be_resubmitted. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I04",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "submit: resumed checkpointed call can be submitted again by the agent",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap (behavioural only in the message): without the rule, a resubmitted resumed task after cancel hit _TOOL_FOR_MODE['resumed'] KeyError and returned 'error: ...'; no effect either way. Killed by tests/test_mutation_gaps.py::test_cancelled_checkpoint_cannot_be_resubmitted_by_the_agent. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I05",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "agent_loop: due jobs run before the agent's turn",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I06",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "job ids reused after a job runs/cancels (not monotonic)",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I07",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "cancel: can cancel a delegated job",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I08",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "recall: can recall a queued job",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I09",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "ask_approver: answer inverted",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I10",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "ask_approver: judges against the initial object state, not the current one",
+      "status_before": "survived",
+      "status_after": "killed",
+      "note": "Real gap: ask_approver never asked after a material change. Killed by tests/test_mutation_gaps.py::test_ask_approver_answers_from_the_current_object_state. [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    },
+    {
+      "id": "I11",
+      "file": "src/vabench/inspect_tasks.py",
+      "description": "run_due: runs jobs one tick early",
+      "status_before": "killed",
+      "status_after": "killed",
+      "note": "killed by the existing suite [run: VABENCH_WARDEN unset (warden tests skipped)]"
+    }
+  ],
+  "totals": {
+    "mutants": 50,
+    "killed_before": 39,
+    "survived_before": 11,
+    "timeout_before": 0,
+    "killed_after": 50,
+    "survived_after": 0,
+    "equivalent": 0,
+    "real_gaps_fixed": 11
+  }
+}
