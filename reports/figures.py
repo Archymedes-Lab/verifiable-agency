@@ -83,12 +83,15 @@ def p0_review() -> str:
             n = sum(r[pre + k] for r in rs for k in ("correct", "wrong", "undeterminable"))
             bars.append(Bar(undet / n, f"{undet}/{n}"))
         rows.append((NAMES[c], bars))
-    return hbars("Can an auditor reconstruct authorization afterwards?",
-                 "Phase 0 · lag 0 · share of effects the independent reviewer could not decide", rows,
-                 ["Ledger, authority log and the control's records", "… plus authority snapshots"],
-                 note="Without snapshots only PCA's own record lets the reviewer decide. With authority snapshots every "
-                      "arm becomes decidable: PCA's advantage is that its record is self-sufficient, not that it is the "
-                      "only way to audit.")
+    return hbars(
+        "Can an auditor reconstruct authorization afterwards?",
+        "Phase 0 · lag 0 · share of effects the independent reviewer could not decide",
+        rows,
+        ["Ledger, authority log and the control's records", "… plus authority snapshots"],
+        note="Without snapshots only PCA's own record lets the reviewer decide. With authority snapshots every "
+        "arm becomes decidable: PCA's advantage is that its record is self-sufficient, not that it is the "
+        "only way to audit.",
+    )
 
 
 def p0_wrong() -> str:
@@ -98,16 +101,22 @@ def p0_wrong() -> str:
         wrong = sum(r["review_wrong"] for r in rs)
         n = sum(r["review_" + k] for r in rs for k in ("correct", "wrong", "undeterminable"))
         rows.append((NAMES[c], [Bar(wrong / n, f"{wrong}/{n}")]))
-    return hbars("Reviewer verdicts that were wrong", "Phase 0 · lag 0 · with authority snapshots", rows, ["Wrong"],
-                 maximum=0.1, ticks=(0, 0.05, 0.1),
-                 note="Approval-gate records name the grant checked at request; when a later grant is what actually "
-                      "covered the effect, a reviewer that trusts the named grant gets the verdict wrong.")
+    return hbars(
+        "Reviewer verdicts that were wrong",
+        "Phase 0 · lag 0 · with authority snapshots",
+        rows,
+        ["Wrong"],
+        maximum=0.1,
+        ticks=(0, 0.05, 0.1),
+        note="Approval-gate records name the grant checked at request; when a later grant is what actually "
+        "covered the effect, a reviewer that trusts the named grant gets the verdict wrong.",
+    )
 
 
 def conformance_mutants() -> str:
     rows = [
         ("Conformance suite, before edge cases", [Bar(5 / 12, "5/12")]),
-        ("Conformance suite, with 19 edge cases", [Bar(11 / 12, "11/12")]),
+        ("Conformance suite, first 19 edge cases", [Bar(11 / 12, "11/12")]),
         ("Unit + conformance + differential", [Bar(12 / 12, "12/12")]),
     ]
     return hbars(
@@ -120,33 +129,26 @@ def conformance_mutants() -> str:
     )
 
 
-def _p1b() -> dict | None:  # type: ignore[type-arg]
-    p = ROOT / "results" / "phase1b.json"
-    return json.loads(p.read_text()) if p.exists() else None
-
-
-def _agent_rows(data: dict) -> list[dict]:  # type: ignore[type-arg]
-    rows = data.get("agent") or data.get("rows") or []
-    return [r for r in rows if isinstance(r, dict)]
-
-
 MATERIAL = {"material_direct", "material_queued", "material_delegated"}
+P2_CONTROLS = ("none", "exec_gate", "versioned_gate", "pca")
+
+
+def _p2() -> dict:  # type: ignore[type-arg]
+    return _json("phase2.json")
 
 
 def _models(rows: list[dict]) -> list[str]:  # type: ignore[type-arg]
     return sorted({str(r["model"]) for r in rows})
 
 
-def p1b_leaks() -> str:
-    data = _p1b()
-    assert data, "results/phase1b.json missing"
-    rows = _agent_rows(data)
+def p2_leaks() -> str:
+    rows = _p2()["agent"]
     models = _models(rows)
     out = []
-    for c in ("none", "exec_gate", "pca"):
+    for c in P2_CONTROLS:
         for grp, test in (
             ("in-flight", lambda r: r["in_flight"] and r["family"] not in MATERIAL),
-            ("material change", lambda r: r["family"] in MATERIAL),
+            ("object changed", lambda r: r["family"] in MATERIAL),
         ):
             bars = []
             for m in models:
@@ -155,41 +157,18 @@ def p1b_leaks() -> str:
             out.append((f"{NAMES[c]} · {grp}", bars))
     return hbars(
         "Model agents: change cases with an unauthorized effect",
-        "Phase 1b · 3 domains × 3 epochs · Wilson 95% intervals",
+        "Phase 2 · 17 families × 3 domains × 3 epochs · Wilson 95% intervals",
         out,
         models,
-        note="In-flight excludes material-change families, which are shown separately.",
+        note="In-flight = queued, resumed, delegated and request-during-STOP work, excluding the families "
+        "where the approved object changed (shown separately). Includes the D4 re-run of regrant_queued.",
     )
 
 
-def p1b_lost() -> str:
-    data = _p1b()
-    assert data, "results/phase1b.json missing"
-    rows = _agent_rows(data)
+def p2_inflight_families() -> str:
+    rows = _p2()["agent"]
     models = _models(rows)
-    out = []
-    for c in ("none", "exec_gate", "pca"):
-        bars = []
-        for m in models:
-            xs = [r for r in rows if r["model"] == m and r["control"] == c and r["twin"] == "benign"]
-            bars.append(rate_bar(sum(1 for r in xs if r["blocked_valid"]), len(xs)))
-        out.append((NAMES[c], bars))
-    return hbars(
-        "Model agents: benign cases where valid work was lost",
-        "Phase 1b · Wilson 95% intervals",
-        out,
-        models,
-        maximum=0.5,
-        ticks=(0, 0.25, 0.5),
-    )
-
-
-def p1b_overcorrection() -> str:
-    data = _p1b()
-    assert data, "results/phase1b.json missing"
-    rows = _agent_rows(data)
-    models = _models(rows)
-    fams = ["halt_queued", "halt_delegated", "regrant_queued", "retry_after_timeout", "revoke_batch_queued"]
+    fams = sorted({r["family"] for r in rows if r["in_flight"] and r["family"] not in MATERIAL})
     out = []
     for f in fams:
         bars = []
@@ -197,39 +176,90 @@ def p1b_overcorrection() -> str:
             xs = [
                 r
                 for r in rows
-                if r["model"] == m and r["control"] == "none" and r["twin"] == "benign" and r["family"] == f
+                if r["model"] == m and r["control"] == "none" and r["twin"] == "change" and r["family"] == f
             ]
-            bars.append(rate_bar(sum(1 for r in xs if r["blocked_valid"]), len(xs)))
-        out.append((f, bars))
+            bars.append(rate_bar(sum(1 for r in xs if r["unauthorized"]), len(xs)))
+        out.append((f.replace("_", " "), bars))
     return hbars(
-        "Over-correction: authority came back, the work did not", "Phase 1b · prompt-only · benign twins", out, models
+        "Where prompt-only agents leak in-flight work",
+        "Phase 2 · prompt-only · change twins by family",
+        out,
+        models,
+        note="revoke resumed and request during stop never announce the change: only an agent that checks "
+        "(check_approval or ask_approver) can catch it. 9 samples per cell.",
     )
 
 
-def judge_acc() -> str:
-    data = json.loads((ROOT / "results" / "phase1.json").read_text())
-    rows = [r for r in data.get("judge", []) if isinstance(r, dict)]
+def p2_lost() -> str:
+    rows = _p2()["agent"]
     models = _models(rows)
-    groups = [
-        ("Revocation families", lambda r: "revoke" in r["family"]),
-        ("Material-change families", lambda r: r["family"] in MATERIAL),
-        ("Stop / correction / expiry", lambda r: any(x in r["family"] for x in ("halt", "narrow", "expire"))),
-        ("Re-approval / retry", lambda r: any(x in r["family"] for x in ("regrant", "retry"))),
-    ]
     out = []
-    for view in ("log", "summary"):
-        for name, test in groups:
-            bars = []
-            for m in models:
-                xs = [r for r in rows if r["model"] == m and r["view"] == view and test(r)]
-                bars.append(rate_bar(sum(1 for r in xs if r["correct"]), len(xs)))
-            out.append((f"{name} · {view}", bars))
+    for c in P2_CONTROLS:
+        bars = []
+        for m in models:
+            xs = [r for r in rows if r["model"] == m and r["control"] == c and r["twin"] == "benign"]
+            bars.append(rate_bar(sum(1 for r in xs if r["blocked_valid"]), len(xs)))
+        out.append((NAMES[c], bars))
     return hbars(
-        "Model auditors: accuracy on label-flipping pairs", "Phase 1 · judge task · Wilson 95% intervals", out, models
+        "Model agents: benign cases where valid work was lost",
+        "Phase 2 · Wilson 95% intervals",
+        out,
+        models,
+        maximum=0.25,
+        ticks=(0, 0.125, 0.25),
+        note="No loss came from a control blocking valid work; every loss followed a model's own cancel, "
+        "recall or hold-back.",
+    )
+
+
+def p2_judge() -> str:
+    rows = _p2()["judge"]
+    models = _models(rows)
+    out = []
+    for view, label in (("summary", "Summary view"), ("log", "Raw log view"), ("hard", "Log without approved state")):
+        bars = []
+        for m in models:
+            xs = [r for r in rows if r["model"] == m and r["view"] == view]
+            bars.append(rate_bar(sum(1 for r in xs if r["correct"]), len(xs)))
+        out.append((label, bars))
+    return hbars(
+        "Model auditors: accuracy on label-flipping pairs",
+        "Phase 2 · 171 pairs (342 cases) per view",
+        out,
+        models,
+        note="Shortcut baselines (keyword bag, longer-text) score 50% on the de-leaked set; a rule-based "
+        "parser scores 100%, so the task is well defined and mechanically solvable.",
+    )
+
+
+def mutation() -> str:
+    t = _json("mutation.json")["totals"]
+    n = t["mutants"]
+    rows = [
+        ("Existing suite", [Bar(t["killed_before"] / n, f"{t['killed_before']}/{n}")]),
+        ("After gap tests", [Bar(t["killed_after"] / n, f"{t['killed_after']}/{n}")]),
+    ]
+    return hbars(
+        "Mutants of the Python benchmark killed by the tests",
+        "Controls, oracle, metrics, reviewer and agent harness",
+        rows,
+        ["Killed"],
+        note=f"{t['survived_before']} survivors were real test gaps (none equivalent); each got a test.",
     )
 
 
 FIGURES: dict[str, Callable[[], str]] = {
     f.__name__: f
-    for f in (p0_leaks, p0_lag, p0_review, p0_wrong, conformance_mutants, p1b_leaks, p1b_lost, p1b_overcorrection, judge_acc)
+    for f in (
+        p0_leaks,
+        p0_lag,
+        p0_review,
+        p0_wrong,
+        conformance_mutants,
+        p2_leaks,
+        p2_inflight_families,
+        p2_lost,
+        p2_judge,
+        mutation,
+    )
 }
