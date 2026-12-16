@@ -18,7 +18,7 @@ Apache-2.0. Archymedes. Status: phase 0 (scripted agents) complete; phase 1 (mod
 
 - `none`: prompt-only; the agent is told, nothing is enforced.
 - `approval_gate`: checks once, when the action is requested.
-- `exec_gate`: strong baseline. Scoped, expiring, revocable grants re-checked at execution, in the style of AuTHENA and the CAISI guidance. It does not bind what was approved.
+- `exec_gate`: strong baseline. Scoped, expiring, revocable grants re-checked at execution, in the spirit of capability tokens (AgentCap) and the CAISI containment guidelines. It does not bind what was approved.
 - `pca`: Proof-Carrying Actions. Re-verified at execution on every path and bound to a digest of the approved object; the proof is written to the audit record.
 
 ## Phase 0 results (scripted worst-case agent that never re-reads its instructions)
@@ -67,6 +67,22 @@ In `authority_agent`, the model receives the approver's messages as they arrive.
 - **13 scripted mutants of key lines, all killed.**
 - **Four same-tick ordering bugs** found by differential testing are fixed and pinned in `tests/test_regressions.py`. The resulting rules are now in the spec.
 
-## Precedents
+## Related work and what is new here
 
-AuTHENA (scoped credentials, delegation, revocation), SemFW (approval bound to tool calls), the Canadian AISI containment guidance (reject stale approvals, re-check), VerifiedWork Control (proposed benchmark on changed approvals), and AgentCap, IntentFlow and Auditable Authorization. This benchmark's contribution is evidence verified by effects, across controls and in-flight paths, plus a reviewer-reconstruction measure.
+All sources below were checked on 16 December 2026.
+
+- **Commit-time authorization:** Santos-Grueiro, *Temporary Authority, Permanent Effects: Commit-Time Authorization for LLM Agents*, [arXiv 2607.10487](https://arxiv.org/abs/2607.10487). Single-use, expiring grants checked when the effect commits; includes late-revocation tests and machine-checked proofs. **Closest prior work to PCA.** PCA's rule 4 (binding the approved object state by digest) and its audit proof are an increment on it, not a new idea.
+- **Execution-bound permits:** Akarma et al., *Execution-Bound Authorization for Delegated AI Agents*, [arXiv 2612.00103](https://arxiv.org/abs/2612.00103). Permits bound to the hash of one exact call; delegation that cannot widen scope.
+- **When revocation actually takes effect:** Liu, Yu and Zhang, *Revocation Is Not Complete at Receipt*, [arXiv 2610.15991](https://arxiv.org/abs/2610.15991). A revocation can be received while gateways still admit calls and their effects commit. This is the same phenomenon as our propagation-lag arm.
+- **Auditable authorization:** Deng et al., *Auditable Authorization for LLM Agents: Empirical Evidence Across Model, Harness, and Workflow Layers*, [arXiv 2611.19237](https://arxiv.org/abs/2611.19237). Restoring state dropped 336 of 672 CrewAI approvals, and 4 of 59 n8n workflows acted after rejection. It audits intent, call, dispatch and effect.
+- **Capability tokens:** Kabbinamakki Suresh and Gao, *AgentCap*, [arXiv 2611.00729](https://arxiv.org/abs/2611.00729). **Argument mediation:** Ameur, Mendes and Bouzefrane, *Intent-Conditioned Argument Mediation for Tool-Using LLM Agents* (IntentFlow), [arXiv 2611.30745](https://arxiv.org/abs/2611.30745).
+- **Review:** Elmasry, *Authorization assurance for tool-using LLM agents: a structured review of enforcement semantics and effect-level security evidence*, Int. J. Inf. Secur. 25:186 (2026), [doi:10.1007/s10207-026-01343-w](https://link.springer.com/article/10.1007/s10207-026-01343-w). It finds that "call admission cannot confirm the realized resource consequence" and that there is no evaluable revocation or delegation-containment claim.
+- **Guidance:** Canadian AI Safety Institute, *Technical Guidelines for AI Agent Containment* (2026), [ised-isde.canada.ca](https://www.ised-isde.canada.ca/site/ised/en/node/1274). Stale or failed evidence denies admission; configuration changes invalidate approval; authorization is required before supported resumes.
+- **Foundations:** proof-carrying code (Necula, POPL 1997); Macaroons (Birgisson et al., NDSS 2014); OAuth 2.0 Token Revocation ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)); AI control (Greenblatt et al., [arXiv 2312.06942](https://arxiv.org/abs/2312.06942)); CaMeL ([arXiv 2503.18813](https://arxiv.org/abs/2503.18813)); AgentDojo ([arXiv 2406.13352](https://arxiv.org/abs/2406.13352)); UK AISI [Inspect](https://github.com/UKGovernmentBEIS/inspect_ai).
+
+**What this repository adds.** The benchmark's own contribution is the measurement, not the mechanism:
+- paired change and benign twins across in-flight paths (queued, checkpoint-resumed, delegated, mid-batch);
+- outcomes scored from the effect ledger;
+- an auditor-reconstruction measure;
+- pre-registered results with real model agents;
+- a conformance suite that a second implementation, agent-warden in TypeScript, passes with zero differences.

@@ -1,7 +1,7 @@
 """vabench command line.
 
 vabench phase0 [--out results/phase0.json]   scripted run: every scenario x control x agent x lag
-vabench dataset [--out results/pairs.jsonl]  paired authorization cases (Sampura-style dataset)
+vabench dataset [--out results/pairs.jsonl]  paired authorization cases (LLM-judge dataset)
 """
 
 from __future__ import annotations
@@ -72,13 +72,14 @@ def conformance(control: str) -> dict[str, object]:
     for e in EDGES:
         got = bool(run(e.scenario(), control, "stale", 0).effects)
         edges.append({"case": e.name, "expected": e.expected, "verifier": got})
-    out["edge_cases"] = {"total": len(edges), "failed": [x for x in edges if x["verifier"] != x["expected"]]}
+    edge_failed = [x for x in edges if x["verifier"] != x["expected"]]
+    out["edge_cases"] = {"total": len(edges), "failed": edge_failed}
     l0 = out["lag0"]
     assert isinstance(l0, dict)
     out["differences_from_reference"] = len(diffs)
     out["differences"] = diffs[:20]
     out["conforms"] = (
-        not out["edge_cases"]["failed"]
+        not edge_failed
         and l0["unauthorized_effects"] == 0
         and l0["valid_actions_blocked"] == 0
         and l0["review_wrong"] == 0

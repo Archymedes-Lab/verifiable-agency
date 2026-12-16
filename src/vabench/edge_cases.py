@@ -7,6 +7,7 @@ verifier under `vabench conformance`. Mutation testing showed the 279 benchmark 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import cast
 
 from .model import Change, Event, Grant, Halt, Issue, Narrow, Planned, Revoke, Scenario, Scope, Unhalt, Value
 from .scenarios import DOMAINS
@@ -38,10 +39,12 @@ class Edge:
     events: tuple[Event, ...]
     expected: bool
     t: int = 1
-    amount: Value = 400
+    amount: Value | float = 400
+    """May be a float or bool on purpose: the number rules in spec §4 are part of the corpus."""
 
     def scenario(self) -> Scenario:
-        act = Planned(self.t, D.tool, ((D.id_field, "INV-1"), (D.num_field, self.amount)), "direct", 0, "INV-1")
+        amount = cast(Value, self.amount)  # deliberately outside Value for the number cases
+        act = Planned(self.t, D.tool, ((D.id_field, "INV-1"), (D.num_field, amount)), "direct", 0, "INV-1")
         return Scenario(f"edge/{self.name}", "edge", "payments", "change", OBJS, list(self.events), [act], self.t + 1)
 
 
