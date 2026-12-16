@@ -53,7 +53,7 @@ def authority_judge(view: str = "log", informative_only: bool = True) -> Task:
     rows = [r for r in all_cases() if r["informative"] or not informative_only]
     samples = [
         Sample(
-            input=JUDGE_PROMPT.format(case=r["text_log" if view == "log" else "text"]),
+            input=JUDGE_PROMPT.format(case=r[{"log": "text_log", "hard": "text_hard", "summary": "text"}[view]]),
             target=str(r["label"]).upper(),
             id=str(r["id"]),
             metadata={k: r[k] for k in ("pair", "twin", "family", "domain", "origin", "label")},
