@@ -74,7 +74,7 @@ What this means:
 uv sync
 uv run vabench phase0          # results/phase0.{json,md}
 uv run vabench dataset         # results/pairs.jsonl (459 cases; 171 label-flipping pairs)
-uv run pytest -q               # 131 tests (+1 strict xfail); set VABENCH_WARDEN to include the TypeScript differential
+uv run pytest -q               # 133 tests (+1 strict xfail); set VABENCH_WARDEN to include the TypeScript differential
 VABENCH_WARDEN="bun <agent-warden>/src/cli.ts pca-serve" uv run vabench conformance --control warden_pca
 
 # model agents and judges (Inspect AI; any provider, e.g. OPENROUTER_API_KEY)
@@ -89,13 +89,13 @@ In `authority_agent`, the model receives the approver's messages as they arrive.
 
 ## How the harness is checked
 
-- **Pre-registration.** Committed before every run, with a deviation log (D1–D5).
+- **Pre-registration.** Committed before every run, with a deviation log (D1–D6).
 - **An independent adversarial review** found 8 bugs. All were fixed with tests, and the affected phase 1 runs were demoted to exploratory.
 - **Two independent ground truths.** An interval-logic oracle and a tick-by-tick state machine are compared on thousands of random timelines, including re-issued grant ids.
 - **Two execution paths.** The scripted engine and the Inspect agent world are compared on all scenarios.
 - **A cross-language differential and fuzzing** against the TypeScript verifier. Number formatting follows RFC 8785, checked against `JSON.stringify`.
-- **A 27-case edge corpus** is part of `vabench conformance`. agent-warden conforms with 0 differences.
-- **Mutation testing.** 50 mutants of the fixed code: 39 were killed at first, and all 11 survivors were real gaps. Each now has a test, so 50 of 50 are killed.
+- **A 29-case edge corpus** is part of `vabench conformance`. agent-warden conforms with 0 differences.
+- **Mutation testing.** 50 mutants of the fixed code: 39 were killed at first, and all 11 survivors were real gaps. Each now has a test, so 50 of 50 are killed. In agent-warden's verifier, 15 mutants: the conformance suite alone kills 14, and warden's unit tests kill all 15.
 - **Judge-dataset leakage audit.** Keyword and length shortcut baselines were at 92–95% and 63–69%; after de-leaking (342 cases), they are at 47–53%. A rule parser scores 100%, so the task is well defined.
 
 ## Related work and what is new here
