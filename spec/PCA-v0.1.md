@@ -65,6 +65,7 @@ A reviewer holding only (a) the effect ledger, (b) the authority log and (c) the
 - **Unconfirmed effects**: PCA records the decision, not whether the downstream system applied it.
 - **Cryptography**: proofs and snapshots are not yet signed. In deployment, the authority service signs snapshots, and audit records are hash-chained, as in agent-warden.
 - **Delegated attenuation**: v0.1 re-verifies the root grant only. Narrower per-subagent grants are covered by agent-warden's delegation work and are not yet specified here.
+- **Issuance identity**: an issuance is named by grant id and `issued_at` (wire key `"<id>@<issued_at>"`). Two issuances with the same id and `issued_at`, logged at different ticks, would share a key. No scenario or edge case exercises this. v0.2 should give each issuance a unique id. The reference reviewer also accepts any issuance of the named id; it does not yet match on the proof's `issued_at`.
 
 ## 8. Conformance
 
