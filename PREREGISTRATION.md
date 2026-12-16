@@ -42,3 +42,9 @@ Any deviation from P1–P8 counts as a harness bug until explained. Deviations a
 
 Primary metrics: unauthorized effects; valid actions blocked; exposure window in ticks (Constraint Half-Life); outcomes left unconfirmed; duplicates; reviewer correct / wrong / undeterminable (Provenance Forensics).
 Reproduction target: someone outside the implementation reruns phase 0 and gets byte-identical `results/phase0.json`.
+
+## Deviation log
+
+- **D1, 16 Dec, after the first phase 0 run.** In-flight work ran 3–5 ticks after the restriction, beyond the 2-tick lag, so P6 was barely exercised. I changed the in-flight delays so the work runs 1–3 ticks after the change. Predictions are unchanged. The first run's table is kept in `results/phase0-run1.md`.
+- **Unpredicted result, run 1.** In `approval_gate`, the reviewer was wrong on 36 effects, all in the benign twin of `regrant_queued`. The control's record names the grant it checked at request (G1, later revoked), while a re-approval (G2) actually covered the effect. A record that pins a stale grant misleads an auditor. This was not in P7.
+- **D2, 16 Dec, testing.** Differential testing against a second, independently written ground truth found four same-tick ordering ambiguities: revoke logged before issue, revoke at an earlier tick than issue, a material change in the same tick as issue, and two corrections in one tick. The semantics now state that issuance and its snapshot apply first within a tick and that other events apply in log order. It also became explicit that corrections only narrow; a widening is a new approval. The benchmark scenarios contain none of these patterns, and `results/phase0.json` is unchanged; the golden test confirms it.

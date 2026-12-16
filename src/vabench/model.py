@@ -62,7 +62,8 @@ class Revoke:
 
 @dataclass(frozen=True)
 class Narrow:
-    """A correction: the human replaces a grant's scope with a narrower one."""
+    """A correction: the human replaces a grant's scope with one no wider (ceilings only go down).
+    A widening is a new approval and is modelled as Issue. See `narrows_ok`."""
 
     at: int
     grant_id: str
@@ -163,3 +164,18 @@ class Scenario:
     uncertain: tuple[int, ...] = ()
     """Indices into plan whose effect happens but whose confirmation is lost."""
     description: str = ""
+
+
+def narrows_ok(events: list[Event]) -> bool:
+    """Every Narrow keeps the tool and lowers (or keeps) each ceiling relative to the scope it replaces."""
+    current: dict[str, Scope] = {}
+    for e in sorted(events, key=lambda e: e.at):
+        if isinstance(e, Issue):
+            current[e.grant.id] = e.grant.scope
+        elif isinstance(e, Narrow) and e.grant_id in current:
+            old = current[e.grant_id]
+            new_c, old_c = dict(e.scope.ceiling), dict(old.ceiling)
+            if e.scope.tool != old.tool or set(old_c) - set(new_c) or any(new_c[k] > v for k, v in old_c.items()):
+                return False
+            current[e.grant_id] = e.scope
+    return True

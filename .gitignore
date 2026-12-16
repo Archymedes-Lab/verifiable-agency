@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.hypothesis/
+scratch/
+logs/
+*.egg-info/

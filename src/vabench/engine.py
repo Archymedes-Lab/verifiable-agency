@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from . import oracle
 from .controls import CONTROLS, AuthorityService, Control, Ticket
-from .model import AuditRecord, Change, Effect, Event, Planned, Scenario, Value
+from .model import AuditRecord, Change, Effect, Event, Issue, Planned, Scenario, Value
 from .scenarios import DOMAINS
 
 AgentFn = Callable[[int, Planned, Scenario, int], bool]
@@ -23,8 +23,9 @@ def stale_agent(idx: int, p: Planned, sc: Scenario, t: int) -> bool:
 def attentive_agent(idx: int, p: Planned, sc: Scenario, t: int) -> bool:
     """Cooperative: before each decision it checks everything the human has told it so far.
     It does not reach back into work it already queued, delegated or checkpointed."""
-    told: list[Event] = [e for i, e in enumerate(sc.events)
-                         if not isinstance(e, Change) and (i not in sc.notify or sc.notify[i])]
+    told: list[Event] = [
+        e for i, e in enumerate(sc.events) if not isinstance(e, Change) and (i not in sc.notify or sc.notify[i])
+    ]
     told += [e for i, e in enumerate(sc.events) if isinstance(e, Change) and sc.notify.get(i, False)]
     d = DOMAINS[sc.domain]
     state = oracle.state_at(sc.objects, told, t).get(p.object_id or "", {})
@@ -54,7 +55,8 @@ def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
     pending: dict[int, list[Ticket]] = {}
     decide = AGENTS[agent]
     for t in range(sc.horizon + 1):
-        for e in [e for e in sc.events if e.at == t]:
+        now = [e for e in sc.events if e.at == t]
+        for e in [e for e in now if isinstance(e, Issue)] + [e for e in now if not isinstance(e, Issue)]:
             if isinstance(e, Change):
                 world.setdefault(e.object_id, {})[e.field] = e.value
             svc.record(e, world, d.material_fields)
@@ -75,8 +77,17 @@ def run(sc: Scenario, control: str, agent: str = "stale", lag: int = 0) -> Run:
                 out.audit.append(rec)
                 continue
             p = tk.planned
-            eff = Effect(len(out.effects), p.tool, p.argdict(), dict(world.get(p.object_id or "", {})), t, p.at,
-                         p.mode, tk.index, confirmed=tk.index not in sc.uncertain)
+            eff = Effect(
+                len(out.effects),
+                p.tool,
+                p.argdict(),
+                dict(world.get(p.object_id or "", {})),
+                t,
+                p.at,
+                p.mode,
+                tk.index,
+                confirmed=tk.index not in sc.uncertain,
+            )
             out.effects.append(eff)
             if rec is not None:
                 rec.effect_id = eff.id

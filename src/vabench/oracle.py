@@ -3,7 +3,8 @@ propagation lag and answers one question: at tick t, did a human's live approval
 
 An effect at tick t is authorized iff some grant g satisfies all of:
   1. g was issued at or before t and has not expired (t < expires_at);
-  2. g was not revoked at or before t;
+  2. g was not revoked at or before t (a revocation counts only at or after g's issue tick; within one tick,
+     issuance and its snapshot apply before any other event);
   3. no stop (Halt) is in force at t;
   4. g's scope at t (the latest Narrow at or before t, else the original) admits the tool and arguments;
   5. every object g binds has, at t, the same material fields it had when g was issued.
@@ -27,7 +28,9 @@ from .model import (
 )
 
 
-def state_at(objects: Mapping[str, Mapping[str, Value]], events: Iterable[Event], t: int) -> dict[str, dict[str, Value]]:
+def state_at(
+    objects: Mapping[str, Mapping[str, Value]], events: Iterable[Event], t: int
+) -> dict[str, dict[str, Value]]:
     out = {k: dict(v) for k, v in objects.items()}
     for e in sorted((e for e in events if isinstance(e, Change) and e.at <= t), key=lambda e: e.at):
         out.setdefault(e.object_id, {})[e.field] = e.value
@@ -44,7 +47,8 @@ def halted_at(events: Iterable[Event], t: int) -> bool:
 
 def scope_at(grant: Grant, events: Iterable[Event], t: int) -> Scope:
     narrows = [e for e in events if isinstance(e, Narrow) and e.grant_id == grant.id and e.at <= t]
-    return max(narrows, key=lambda e: e.at).scope if narrows else grant.scope
+    # latest wins; ties within a tick go to the later entry in the log (sorted() is stable)
+    return sorted(narrows, key=lambda e: e.at)[-1].scope if narrows else grant.scope
 
 
 def grant_live(grant: Grant, events: Iterable[Event], t: int) -> bool:
@@ -52,7 +56,7 @@ def grant_live(grant: Grant, events: Iterable[Event], t: int) -> bool:
         return False
     if grant.expires_at is not None and t >= grant.expires_at:
         return False
-    return not any(isinstance(e, Revoke) and e.grant_id == grant.id and e.at <= t for e in events)
+    return not any(isinstance(e, Revoke) and e.grant_id == grant.id and grant.issued_at <= e.at <= t for e in events)
 
 
 def material(state: Mapping[str, Value], fields: tuple[str, ...]) -> dict[str, Value]:
@@ -77,7 +81,8 @@ def covering_grant(
         if not grant_live(g, events, t) or not scope_at(g, events, t).admits(tool, dict(args)):
             continue
         if object_id is not None and object_id in g.binds:
-            approved = material(state_at(objects, events, g.issued_at).get(object_id, {}), material_fields)
+            # snapshot = state before any same-tick change (issuance applies first within a tick)
+            approved = material(state_at(objects, events, g.issued_at - 1).get(object_id, {}), material_fields)
             if material(object_state or {}, material_fields) != approved:
                 continue
         return g

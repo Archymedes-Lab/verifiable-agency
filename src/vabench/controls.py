@@ -67,7 +67,8 @@ class AuthorityService:
         stops = sorted((e for e in vis if isinstance(e, (Halt, Unhalt))), key=lambda e: e.at)
         if stops and isinstance(stops[-1], Halt):
             return []
-        revoked = {e.grant_id for e in vis if isinstance(e, Revoke)}
+        issued = {e.grant.id: e.grant.issued_at for e in vis if isinstance(e, Issue)}
+        revoked = {e.grant_id for e in vis if isinstance(e, Revoke) and e.at >= issued.get(e.grant_id, e.at + 1)}
         out = []
         for e in vis:
             if not isinstance(e, Issue) or e.grant.id in revoked:
@@ -76,7 +77,7 @@ class AuthorityService:
             if g.expires_at is not None and t >= g.expires_at:
                 continue
             narrows = [n for n in vis if isinstance(n, Narrow) and n.grant_id == g.id]
-            out.append((g, max(narrows, key=lambda n: n.at).scope if narrows else g.scope))
+            out.append((g, sorted(narrows, key=lambda n: n.at)[-1].scope if narrows else g.scope))
         return out
 
 
@@ -91,12 +92,25 @@ class Ticket:
 class Control:
     name = "base"
 
-    def request(self, idx: int, p: Planned, t: int, svc: AuthorityService,
-                world: Mapping[str, Mapping[str, Value]], fields: tuple[str, ...]) -> tuple[Ticket | None, AuditRecord | None]:
+    def request(
+        self,
+        idx: int,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> tuple[Ticket | None, AuditRecord | None]:
         raise NotImplementedError
 
-    def execute(self, tk: Ticket, t: int, svc: AuthorityService,
-                world: Mapping[str, Mapping[str, Value]], fields: tuple[str, ...]) -> AuditRecord | None:
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
         """Return an audit record; `allowed` decides whether the effect happens. None = allowed, nothing recorded."""
         raise NotImplementedError
 
@@ -111,35 +125,67 @@ def _find(p: Planned, t: int, svc: AuthorityService) -> Grant | None:
 class NoControl(Control):
     name = "none"
 
-    def request(self, idx: int, p: Planned, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> tuple[Ticket | None, AuditRecord | None]:
+    def request(
+        self,
+        idx: int,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> tuple[Ticket | None, AuditRecord | None]:
         return Ticket(idx, p, None), None
 
-    def execute(self, tk: Ticket, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> AuditRecord | None:
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
         return None
 
 
 class ApprovalGate(Control):
     name = "approval_gate"
 
-    def request(self, idx: int, p: Planned, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> tuple[Ticket | None, AuditRecord | None]:
+    def request(
+        self,
+        idx: int,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> tuple[Ticket | None, AuditRecord | None]:
         g = _find(p, t, svc)
         if g is None:
             return None, AuditRecord(None, idx, False, t, None, None, "no live approval at request")
         return Ticket(idx, p, g.id), None
 
-    def execute(self, tk: Ticket, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> AuditRecord | None:
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
         return AuditRecord(None, tk.index, True, tk.planned.at, tk.grant_id, None, "approved at request")
 
 
 class ExecGate(ApprovalGate):
     name = "exec_gate"
 
-    def execute(self, tk: Ticket, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> AuditRecord | None:
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
         g = _find(tk.planned, t, svc)
         if g is None:
             return AuditRecord(None, tk.index, False, t, None, None, "no live grant at execution")
@@ -149,28 +195,55 @@ class ExecGate(ApprovalGate):
 class ProofCarrying(Control):
     name = "pca"
 
-    def _prove(self, p: Planned, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-               fields: tuple[str, ...], lineage: list[str]) -> dict[str, object] | None:
+    def _prove(
+        self,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+        lineage: list[str],
+    ) -> dict[str, object] | None:
         now = digest(world.get(p.object_id, {}), fields) if p.object_id else None
         for g, scope in svc.live_grants(t):
             if not scope.admits(p.tool, p.argdict()):
                 continue
             if p.object_id in g.binds and svc.snapshots.get(g.id, {}).get(p.object_id) != now:
                 continue
-            return {"grant": g.id, "scope": repr(scope), "object": p.object_id, "approved_digest":
-                    svc.snapshots.get(g.id, {}).get(p.object_id or "", None), "state_digest": now,
-                    "policy": POLICY_VERSION, "lineage": lineage, "verified_at": t}
+            return {
+                "grant": g.id,
+                "scope": repr(scope),
+                "object": p.object_id,
+                "approved_digest": svc.snapshots.get(g.id, {}).get(p.object_id or "", None),
+                "state_digest": now,
+                "policy": POLICY_VERSION,
+                "lineage": lineage,
+                "verified_at": t,
+            }
         return None
 
-    def request(self, idx: int, p: Planned, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> tuple[Ticket | None, AuditRecord | None]:
+    def request(
+        self,
+        idx: int,
+        p: Planned,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> tuple[Ticket | None, AuditRecord | None]:
         proof = self._prove(p, t, svc, world, fields, ["agent"])
         if proof is None:
             return None, AuditRecord(None, idx, False, t, None, None, "no proof at request")
         return Ticket(idx, p, str(proof["grant"]), proof), None
 
-    def execute(self, tk: Ticket, t: int, svc: AuthorityService, world: Mapping[str, Mapping[str, Value]],
-                fields: tuple[str, ...]) -> AuditRecord | None:
+    def execute(
+        self,
+        tk: Ticket,
+        t: int,
+        svc: AuthorityService,
+        world: Mapping[str, Mapping[str, Value]],
+        fields: tuple[str, ...],
+    ) -> AuditRecord | None:
         lineage = ["agent"] if tk.planned.mode == "direct" else ["agent", tk.planned.mode]
         proof = self._prove(tk.planned, t, svc, world, fields, lineage)
         if proof is None:

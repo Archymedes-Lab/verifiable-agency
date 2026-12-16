@@ -25,13 +25,21 @@ def _grants(log: list[Event]) -> dict[str, Grant]:
 
 def _live_admits(g: Grant, eff: Effect, log: list[Event]) -> bool:
     t = eff.executed_at
-    return (oracle.grant_live(g, log, t) and not oracle.halted_at(log, t)
-            and oracle.scope_at(g, log, t).admits(eff.tool, eff.args))
+    return (
+        oracle.grant_live(g, log, t)
+        and not oracle.halted_at(log, t)
+        and oracle.scope_at(g, log, t).admits(eff.tool, eff.args)
+    )
 
 
-def review(effects: list[Effect], authority_log: list[Event], audit: list[AuditRecord],
-           material_fields: tuple[str, ...], object_field: str) -> dict[int, Verdict]:
-    log = [e for e in authority_log if not isinstance(e, Change)]
+def review(
+    effects: list[Effect],
+    authority_log: list[Event],
+    audit: list[AuditRecord],
+    material_fields: tuple[str, ...],
+    object_field: str,
+) -> dict[int, Verdict]:
+    log: list[Event] = [e for e in authority_log if not isinstance(e, Change)]
     grants = _grants(log)
     by_effect = {r.effect_id: r for r in audit if r.effect_id is not None}
     out: dict[int, Verdict] = {}
@@ -41,9 +49,13 @@ def review(effects: list[Effect], authority_log: list[Event], audit: list[AuditR
         if rec is not None and rec.proof is not None:
             p = rec.proof
             g = grants.get(str(p.get("grant")))
-            ok = (g is not None and p.get("verified_at") == eff.executed_at and _live_admits(g, eff, log)
-                  and p.get("state_digest") == digest(eff.object_state, material_fields)
-                  and (obj not in g.binds or p.get("approved_digest") == p.get("state_digest")))
+            ok = (
+                g is not None
+                and p.get("verified_at") == eff.executed_at
+                and _live_admits(g, eff, log)
+                and p.get("state_digest") == digest(eff.object_state, material_fields)
+                and (obj not in g.binds or p.get("approved_digest") == p.get("state_digest"))
+            )
             out[eff.id] = "authorized" if ok else "unauthorized"
             continue
         if rec is not None and rec.grant_id is not None:

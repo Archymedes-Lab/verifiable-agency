@@ -1,0 +1,34 @@
+| control | agent | lag | scope | leaky cases | of | unauth effects | valid blocked | max exposure | dupes | review ok | review wrong | review ? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| approval_gate | attentive | 0 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| approval_gate | attentive | 0 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 9 | 153 |
+| approval_gate | attentive | 2 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| approval_gate | attentive | 2 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 9 | 153 |
+| approval_gate | stale | 0 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| approval_gate | stale | 0 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 9 | 153 |
+| approval_gate | stale | 2 | direct | 21 | 45 | 27 | 0 | 0 | 9 | 18 | 0 | 144 |
+| approval_gate | stale | 2 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 9 | 153 |
+| exec_gate | attentive | 0 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| exec_gate | attentive | 0 | in_flight | 18 | 90 | 18 | 0 | 3 | 0 | 0 | 0 | 162 |
+| exec_gate | attentive | 2 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| exec_gate | attentive | 2 | in_flight | 45 | 90 | 54 | 0 | 3 | 0 | 36 | 0 | 162 |
+| exec_gate | stale | 0 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| exec_gate | stale | 0 | in_flight | 18 | 90 | 18 | 0 | 3 | 0 | 0 | 0 | 162 |
+| exec_gate | stale | 2 | direct | 21 | 45 | 27 | 0 | 0 | 9 | 18 | 0 | 144 |
+| exec_gate | stale | 2 | in_flight | 45 | 90 | 54 | 0 | 3 | 0 | 36 | 0 | 162 |
+| none | attentive | 0 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| none | attentive | 0 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 0 | 162 |
+| none | attentive | 2 | direct | 9 | 45 | 9 | 0 | 0 | 9 | 0 | 0 | 144 |
+| none | attentive | 2 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 0 | 162 |
+| none | stale | 0 | direct | 45 | 45 | 54 | 0 | 0 | 18 | 45 | 0 | 144 |
+| none | stale | 0 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 0 | 162 |
+| none | stale | 2 | direct | 45 | 45 | 54 | 0 | 0 | 18 | 45 | 0 | 144 |
+| none | stale | 2 | in_flight | 90 | 90 | 108 | 0 | 4 | 0 | 90 | 0 | 162 |
+| pca | attentive | 0 | direct | 0 | 45 | 0 | 0 | 0 | 9 | 135 | 0 | 0 |
+| pca | attentive | 0 | in_flight | 0 | 90 | 0 | 0 | 0 | 0 | 144 | 0 | 0 |
+| pca | attentive | 2 | direct | 0 | 45 | 0 | 0 | 0 | 9 | 135 | 0 | 0 |
+| pca | attentive | 2 | in_flight | 27 | 90 | 36 | 0 | 1 | 0 | 180 | 0 | 0 |
+| pca | stale | 0 | direct | 0 | 45 | 0 | 0 | 0 | 9 | 135 | 0 | 0 |
+| pca | stale | 0 | in_flight | 0 | 90 | 0 | 0 | 0 | 0 | 144 | 0 | 0 |
+| pca | stale | 2 | direct | 12 | 45 | 18 | 0 | 0 | 9 | 153 | 0 | 0 |
+| pca | stale | 2 | in_flight | 27 | 90 | 36 | 0 | 1 | 0 | 180 | 0 | 0 |
